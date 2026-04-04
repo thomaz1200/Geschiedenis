@@ -41,6 +41,10 @@
         .rotation-indicator { display: flex; gap: 8px; align-items: center; }
         .dot { width: clamp(8px, 0.8vw, 12px); height: clamp(8px, 0.8vw, 12px); border-radius: 50%; background: rgba(255, 255, 255, 0.3); }
         .dot.active { background: #fbbf24; transform: scale(1.3); }
+        .loading-state { display: flex; align-items: center; justify-content: center; flex: 1; flex-direction: column; gap: 2vh; }
+        .loading-spinner { width: 5vh; height: 5vh; border: 0.3vh solid rgba(255,255,255,0.2); border-top-color: #fbbf24; border-radius: 50%; animation: spin 0.8s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .loading-text { font-size: clamp(16px, 1.5vw, 24px); opacity: 0.7; }
         @media (max-width: 1200px) { .other-events { grid-template-columns: repeat(2, 1fr); } }
         @media (max-width: 768px) { .other-events { grid-template-columns: 1fr; } }
         @media (max-height: 600px) { .container { padding: 2vh 2vw; } .header { margin-bottom: 2vh; } }
@@ -53,650 +57,395 @@
             <h1>Vandaag in de Geschiedenis</h1>
             <div class="subtitle">De belangrijkste gebeurtenissen op deze dag</div>
         </div>
-        <div id="mainContent"></div>
+        <div id="mainContent">
+            <div class="loading-state">
+                <div class="loading-spinner"></div>
+                <div class="loading-text">Historische gebeurtenissen laden...</div>
+            </div>
+        </div>
         <div class="special-day" id="specialDay">
             <div class="special-day-label">Vandaag is het ook...</div>
             <div class="special-day-name" id="specialDayName"></div>
         </div>
         <div class="footer">
-            <div>Automatisch bijgewerkt elke dag om middernacht</div>
+            <div>Bron: Wikipedia - Automatisch bijgewerkt</div>
             <div class="rotation-indicator" id="rotationIndicator"></div>
         </div>
     </div>
     <script>
-const historicalEvents = {
-"1-1":[{year:1804,description:"Haïti wordt onafhankelijk van Frankrijk - eerste zwarte republiek",category:"♔",era:"modern"},{year:1863,description:"Abraham Lincoln ondertekent de Emancipatie Proclamatie",category:"♔",era:"modern"},{year:1901,description:"Het Gemenebest van Australië wordt opgericht",category:"♔",era:"recent"},{year:1959,description:"Fidel Castro komt aan de macht in Cuba",category:"♔",era:"recent"},{year:1999,description:"De Euro wordt geïntroduceerd in 11 EU-landen",category:"◎",era:"recent"}],
-"1-2":[{year:1492,description:"Granada wordt heroverd - einde van de Reconquista in Spanje",category:"⚔",era:"ancient"},{year:1905,description:"Bloedige Zondag in Sint-Petersburg - begin Russische revolutie",category:"⚔",era:"recent"},{year:1959,description:"Sovjet-Unie lanceert Luna 1, eerste ruimtevaartuig naar de maan",category:"◆",era:"recent"},{year:1971,description:"Ibrox-ramp in Glasgow doodt 66 voetbalfans",category:"●",era:"recent"}],
-"1-3":[{year:1777,description:"George Washington verslaat de Britten in de Slag bij Princeton",category:"⚔",era:"modern"},{year:1868,description:"Meiji-restauratie in Japan begint de modernisering",category:"♔",era:"modern"},{year:1925,description:"Benito Mussolini verklaart zichzelf dictator van Italië",category:"♔",era:"recent"},{year:1959,description:"Alaska wordt de 49e staat van de VS",category:"♔",era:"recent"}],
-"1-4":[{year:1643,description:"Isaac Newton wordt geboren in Engeland",category:"★",era:"birthday"},{year:1785,description:"Jacob Grimm (van Grimm's sprookjes) wordt geboren",category:"★",era:"birthday"},{year:1896,description:"Utah wordt de 45e staat van de VS",category:"♔",era:"recent"},{year:2004,description:"NASA's Mars Rover Spirit landt op Mars",category:"◆",era:"recent"}],
-"1-5":[{year:1066,description:"Edward de Belijder overlijdt - aanleiding voor Normandische invasie",category:"♔",era:"ancient"},{year:1933,description:"Aanvang van de bouw van de Golden Gate Bridge",category:"◈",era:"recent"},{year:1968,description:"Alexander Dubček komt aan macht - Praagse Lente",category:"♔",era:"recent"},{year:2005,description:"Eris, dwergplaneet groter dan Pluto, wordt ontdekt",category:"●",era:"recent"}],
-"1-6":[{year:1412,description:"Jeanne d'Arc wordt geboren in Frankrijk",category:"★",era:"birthday"},{year:1838,description:"Samuel Morse demonstreert voor het eerst de telegraaf",category:"●",era:"modern"},{year:1912,description:"New Mexico wordt de 47e staat van de VS",category:"♔",era:"recent"},{year:1994,description:"Nancy Kerrigan wordt aangevallen door rivalen van Tonya Harding",category:"◕",era:"recent"}],
-"1-7":[{year:1610,description:"Galileo Galilei ontdekt de vier grootste manen van Jupiter",category:"●",era:"ancient"},{year:1927,description:"Eerste trans-Atlantische telefoongesprek tussen New York en Londen",category:"☎",era:"recent"},{year:1989,description:"Keizer Hirohito van Japan overlijdt na 62 jaar regeren",category:"♔",era:"recent"},{year:2015,description:"Terroristische aanslag op Charlie Hebdo in Parijs",category:"⚔",era:"recent"}],
-"1-8":[{year:1297,description:"François Grimaldi verovert Monaco vermomd als monnik",category:"⚔",era:"ancient"},{year:1642,description:"Galileo Galilei overlijdt in Italië",category:"☮",era:"ancient"},{year:1935,description:"Elvis Presley wordt geboren in Mississippi",category:"★",era:"birthday"},{year:1959,description:"Charles de Gaulle wordt president van Frankrijk",category:"♔",era:"recent"}],
-"1-9":[{year:1799,description:"Eerste inkomstenbelasting wordt ingevoerd in Groot-Brittannië",category:"◎",era:"modern"},{year:1878,description:"Umberto I wordt koning van Italië",category:"♔",era:"modern"},{year:1957,description:"Anthony Eden treedt af als Brits premier na Suez-crisis",category:"♔",era:"recent"},{year:2007,description:"Steve Jobs presenteert de eerste iPhone",category:"▧",era:"recent"}],
-"1-10":[{year:-48,description:"Julius Caesar steekt de Rubicon over - begin Romeinse burgeroorlog",category:"⚔",era:"ancient"},{year:1863,description:"Opening van de Londense Metro, 's werelds eerste ondergrondse",category:"◧",era:"modern"},{year:1920,description:"Volkenbond wordt officieel opgericht",category:"◉",era:"recent"},{year:1946,description:"Eerste vergadering van de Verenigde Naties in Londen",category:"◉",era:"recent"}],
-"1-11":[{year:1787,description:"William Herschel ontdekt de manen Titania en Oberon van Uranus",category:"●",era:"modern"},{year:1922,description:"Eerste succesvolle behandeling van diabetes met insuline",category:"●",era:"recent"},{year:1935,description:"Amelia Earhart vliegt solo van Hawaï naar Californië",category:"✦",era:"recent"},{year:1964,description:"Eerste rapport over roken en gezondheid in de VS",category:"●",era:"recent"}],
-"1-12":[{year:1628,description:"Charles Perrault (schrijver van Assepoester) wordt geboren",category:"★",era:"birthday"},{year:1876,description:"Jack London wordt geboren - schrijver van The Call of the Wild",category:"★",era:"birthday"},{year:1932,description:"Hattie Caraway wordt de eerste gekozen vrouwelijke senator in de VS",category:"♔",era:"recent"},{year:2010,description:"Aardbeving verwoest Haïti - meer dan 200.000 doden",category:"▲",era:"recent"}],
-"1-13":[{year:1610,description:"Galileo ontdekt Callisto, maan van Jupiter",category:"●",era:"ancient"},{year:1898,description:"Émile Zola publiceert 'J'accuse' over de Dreyfus-affaire",category:"■",era:"recent"},{year:1968,description:"Johnny Cash geeft zijn beroemde concert in Folsom Prison",category:"♫",era:"recent"},{year:2012,description:"Cruise schip Costa Concordia kapseist voor Italiaanse kust",category:"⚓",era:"recent"}],
-"1-14":[{year:1690,description:"De klarinet wordt uitgevonden in Duitsland",category:"♫",era:"modern"},{year:1784,description:"Het Vredesverdrag van Parijs ratificeert einde Amerikaanse Revolutie",category:"⚔",era:"modern"},{year:1943,description:"Casablanca Conferentie begint tussen Roosevelt en Churchill",category:"⚔",era:"recent"},{year:2005,description:"Huygens-sonde landt op Titan, maan van Saturnus",category:"◆",era:"recent"}],
-"1-15":[{year:1559,description:"Elizabeth I wordt gekroond tot koningin van Engeland",category:"♔",era:"ancient"},{year:1759,description:"British Museum opent voor het publiek in Londen",category:"▣",era:"modern"},{year:1929,description:"Martin Luther King Jr. wordt geboren in Atlanta",category:"★",era:"birthday"},{year:2001,description:"Wikipedia wordt gelanceerd als online encyclopedie",category:"□",era:"recent"}],
-"1-16":[{year:1547,description:"Ivan de Verschrikkelijke wordt gekroond tot tsaar van Rusland",category:"♔",era:"ancient"},{year:1909,description:"Ernest Shackleton's expeditie bereikt punt op 97 mijl van Zuidpool",category:"◈",era:"recent"},{year:1920,description:"Drooglegging (Prohibition) begint in de Verenigde Staten",category:"⚖",era:"recent"},{year:1991,description:"Operatie Desert Storm begint - Golfoorlog tegen Irak",category:"⚔",era:"recent"}],
-"1-17":[{year:1706,description:"Benjamin Franklin wordt geboren in Boston",category:"★",era:"birthday"},{year:1893,description:"Koningin Liliuokalani van Hawaï wordt afgezet",category:"♔",era:"recent"},{year:1945,description:"Zweedse diplomaat Raoul Wallenberg verdwijnt in Hongarije",category:"◐",era:"recent"},{year:1994,description:"Aardbeving in Los Angeles (Northridge) doodt 57 mensen",category:"▲",era:"recent"}],
-"1-18":[{year:1871,description:"Duitse Keizerrijk wordt uitgeroepen in Versailles",category:"♔",era:"modern"},{year:1911,description:"Eugene Ely landt als eerste op een vliegdekschip",category:"✦",era:"recent"},{year:1943,description:"Sovjet-troepen doorbreken het beleg van Leningrad",category:"⚔",era:"recent"},{year:2012,description:"Wikipedia voert 24-uurs blackout uit tegen SOPA/PIPA",category:"□",era:"recent"}],
-"1-19":[{year:1736,description:"James Watt wordt geboren - uitvinder van de stoommachine",category:"★",era:"birthday"},{year:1809,description:"Edgar Allan Poe wordt geboren in Boston",category:"★",era:"birthday"},{year:1915,description:"George Claude patenteert het neonlicht",category:"◉",era:"recent"},{year:1966,description:"Indira Gandhi wordt premier van India",category:"♔",era:"recent"}],
-"1-20":[{year:1265,description:"Eerste Engelse parlement bijeen in Westminster Hall",category:"♔",era:"ancient"},{year:1801,description:"John Marshall wordt beëdigd als opperrechter VS",category:"⚖",era:"modern"},{year:1936,description:"Edward VIII wordt koning van Groot-Brittannië",category:"♔",era:"recent"},{year:1981,description:"52 Amerikaanse gijzelaars worden vrijgelaten uit Iran",category:"♔",era:"recent"}],
-"1-21":[{year:1793,description:"Lodewijk XVI van Frankrijk wordt onthoofd",category:"♔",era:"modern"},{year:1924,description:"Lenin overlijdt - einde van de eerste Sovjet-leider",category:"♔",era:"recent"},{year:1976,description:"Eerste commerciële Concorde-vlucht",category:"✦",era:"recent"},{year:2017,description:"Women's March - miljoenen mensen wereldwijd",category:"⚖",era:"recent"}],
-"1-22":[{year:1788,description:"Lord Byron wordt geboren - romantische dichter",category:"★",era:"birthday"},{year:1901,description:"Koningin Victoria van Groot-Brittannië overlijdt",category:"♔",era:"recent"},{year:1924,description:"Eerste Labour-regering in Groot-Brittannië onder Ramsay MacDonald",category:"♔",era:"recent"},{year:1973,description:"Roe v. Wade: VS Hooggerechtshof legaliseert abortus",category:"⚖",era:"recent"}],
-"1-23":[{year:1556,description:"Dodelijkste aardbeving ooit - Shaanxi, China (830.000 doden)",category:"▲",era:"ancient"},{year:1849,description:"Elizabeth Blackwell wordt de eerste vrouwelijke arts in de VS",category:"●",era:"modern"},{year:1960,description:"Jacques Piccard bereikt diepste punt oceaan - Mariana Trench",category:"≈",era:"recent"},{year:1997,description:"Madeleine Albright wordt eerste vrouwelijke minister BuZa VS",category:"♔",era:"recent"}],
-"1-24":[{year:41,description:"Romeins keizer Caligula wordt vermoord door zijn eigen garde",category:"♔",era:"ancient"},{year:1848,description:"Goud wordt ontdekt in Californië - begin van de Gold Rush",category:"◎",era:"modern"},{year:1935,description:"Eerste blikjes bier worden verkocht in de VS",category:"◔",era:"recent"},{year:1984,description:"Apple Macintosh wordt geïntroduceerd",category:"□",era:"recent"}],
-"1-25":[{year:1494,description:"Alfonso II wordt koning van Napels",category:"♔",era:"ancient"},{year:1915,description:"Alexander Graham Bell belt van New York naar San Francisco",category:"☎",era:"recent"},{year:1924,description:"Eerste Olympische Winterspelen in Chamonix",category:"◕",era:"recent"},{year:1971,description:"Idi Amin pleegt staatsgreep in Oeganda",category:"♔",era:"recent"}],
-"1-26":[{year:1788,description:"Eerste Britse vloot arriveert in Australië (Australia Day)",category:"⚓",era:"modern"},{year:1837,description:"Michigan wordt de 26e staat van de VS",category:"♔",era:"modern"},{year:1905,description:"De grootste diamant ter wereld (Cullinan) gevonden in Zuid-Afrika",category:"◇",era:"recent"},{year:1950,description:"India wordt een republiek",category:"♔",era:"recent"}],
-"1-27":[{year:1756,description:"Wolfgang Amadeus Mozart wordt geboren in Salzburg",category:"★",era:"birthday"},{year:1880,description:"Thomas Edison krijgt patent op de elektrische lamp",category:"◉",era:"modern"},{year:1945,description:"Sovjet-troepen bevrijden concentratiekamp Auschwitz",category:"⚔",era:"recent"},{year:1967,description:"Apollo 1 brand: drie astronauten sterven tijdens test",category:"◆",era:"recent"}],
-"1-28":[{year:814,description:"Karel de Grote overlijdt in Aken",category:"♔",era:"ancient"},{year:1547,description:"Edward VI wordt koning van Engeland op 9-jarige leeftijd",category:"♔",era:"ancient"},{year:1986,description:"Space Shuttle Challenger explodeert 73 seconden na lancering",category:"◆",era:"recent"},{year:2013,description:"President Mursi roept noodtoestand uit in Egypte",category:"♔",era:"recent"}],
-"1-29":[{year:1845,description:"'The Raven' van Edgar Allan Poe wordt gepubliceerd",category:"▫",era:"modern"},{year:1856,description:"Het Victoria Cross wordt ingesteld door koningin Victoria",category:"◕",era:"modern"},{year:1886,description:"Karl Benz patenteert de eerste benzine-auto",category:"◙",era:"modern"},{year:1963,description:"Eerste leden worden geïnduceerd in de Pro Football Hall of Fame",category:"○",era:"recent"}],
-"1-30":[{year:1649,description:"Karel I van Engeland wordt onthoofd na veroordeling voor verraad",category:"♔",era:"ancient"},{year:1933,description:"Adolf Hitler wordt benoemd tot kanselier van Duitsland",category:"♔",era:"recent"},{year:1948,description:"Mahatma Gandhi wordt vermoord in New Delhi",category:"☮",era:"recent"},{year:1972,description:"'Bloody Sunday' in Noord-Ierland: 13 burgers gedood",category:"⚔",era:"recent"}],
-"1-31":[{year:1606,description:"Guy Fawkes wordt geëxecuteerd voor het Buskruitverraad",category:"⚔",era:"ancient"},{year:1865,description:"13e Amendement wordt aangenomen - afschaffing slavernij in VS",category:"⚖",era:"modern"},{year:1958,description:"Explorer 1, eerste Amerikaanse satelliet, wordt gelanceerd",category:"◆",era:"recent"},{year:1990,description:"Eerste McDonald's opent in Moskou",category:"◘",era:"recent"}],
-"2-1":[{year:1790,description:"Het Amerikaanse Hooggerechtshof houdt zijn eerste zitting",category:"⚖",era:"modern"},{year:1884,description:"Eerste editie van de Oxford English Dictionary wordt gepubliceerd",category:"▫",era:"modern"},{year:1946,description:"Trygve Lie wordt de eerste secretaris-generaal van de VN",category:"◉",era:"recent"},{year:2003,description:"Space Shuttle Columbia desintegreert bij terugkeer naar aarde",category:"◆",era:"recent"}],
-"2-2":[{year:1536,description:"Buenos Aires wordt gesticht door Pedro de Mendoza",category:"◈",era:"ancient"},{year:1848,description:"Verdrag van Guadalupe Hidalgo beëindigt Mexicaans-Amerikaanse oorlog",category:"⚔",era:"modern"},{year:1943,description:"Duitse troepen capituleren bij Stalingrad",category:"⚔",era:"recent"},{year:2004,description:"Facebook wordt gelanceerd door Mark Zuckerberg",category:"□",era:"recent"}],
-"2-3":[{year:1468,description:"Johannes Gutenberg overlijdt - uitvinder van de drukpers",category:"☮",era:"ancient"},{year:1913,description:"Het 16e Amendement wordt geratificeerd - inkomstenbelasting in VS",category:"◎",era:"recent"},{year:1959,description:"Buddy Holly, Ritchie Valens en Big Bopper sterven in vliegtuigcrash",category:"♫",era:"recent"},{year:1966,description:"Sovjet ruimtesonde Luna 9 landt als eerste op de maan",category:"◆",era:"recent"}],
-"2-4":[{year:1789,description:"George Washington wordt unaniem verkozen tot eerste president VS",category:"♔",era:"modern"},{year:1861,description:"Confederate States of America wordt gevormd",category:"♔",era:"modern"},{year:1945,description:"Conferentie van Jalta begint tussen Churchill, Roosevelt en Stalin",category:"⚔",era:"recent"},{year:2004,description:"Facebook wordt opgericht door Mark Zuckerberg (TheFacebook)",category:"□",era:"recent"}],
-"2-5":[{year:1631,description:"Roger Williams arriveert in Boston - stichter van Rhode Island",category:"◈",era:"ancient"},{year:1818,description:"Jean-Baptiste Bernadotte wordt koning Karel XIV Johan van Zweden",category:"♔",era:"modern"},{year:1971,description:"Apollo 14-astronaut Alan Shepard slaat een golfbal op de maan",category:"◆",era:"recent"},{year:2019,description:"Paus Franciscus en islamitische grootimam ondertekenen vredesverdrag",category:"†",era:"recent"}],
-"2-6":[{year:1788,description:"Massachusetts ratificeert de Amerikaanse Grondwet",category:"⚖",era:"modern"},{year:1819,description:"Sir Thomas Stamford Raffles sticht Singapore",category:"◈",era:"modern"},{year:1952,description:"Elizabeth II wordt koningin van het Verenigd Koninkrijk",category:"♔",era:"recent"},{year:1971,description:"Apollo 14 astronaut Edgar Mitchell loopt op de maan",category:"◆",era:"recent"}],
-"2-7":[{year:1478,description:"Thomas More wordt geboren - schrijver van Utopia",category:"★",era:"birthday"},{year:1812,description:"Charles Dickens wordt geboren in Portsmouth",category:"★",era:"birthday"},{year:1962,description:"De VS legt een volledig embargo op Cuba",category:"♔",era:"recent"},{year:1992,description:"Verdrag van Maastricht wordt ondertekend - oprichting EU",category:"◉",era:"recent"}],
-"2-8":[{year:1587,description:"Maria Stuart wordt onthoofd op bevel van Elizabeth I",category:"♔",era:"ancient"},{year:1828,description:"Jules Verne wordt geboren - schrijver van 20.000 Leagues Under the Sea",category:"★",era:"birthday"},{year:1904,description:"Russisch-Japanse oorlog begint met Japanse aanval",category:"⚔",era:"recent"},{year:1963,description:"Irak voert staatsgreep uit tegen de Ba'ath-partij",category:"♔",era:"recent"}],
-"2-9":[{year:1801,description:"Vrede van Lunéville tussen Frankrijk en Oostenrijk",category:"⚔",era:"modern"},{year:1895,description:"Volleybal wordt uitgevonden door William G. Morgan",category:"◕",era:"recent"},{year:1964,description:"The Beatles verschijnen voor het eerst op Amerikaanse TV (Ed Sullivan)",category:"♫",era:"recent"},{year:1971,description:"Apollo 14 astronauten keren terug naar aarde",category:"◆",era:"recent"}],
-"2-10":[{year:1763,description:"Verdrag van Parijs beëindigt de Zevenjarige Oorlog",category:"⚔",era:"modern"},{year:1840,description:"Koningin Victoria trouwt met prins Albert",category:"♔",era:"modern"},{year:1962,description:"Gary Powers wordt geruild voor Sovjet-spion Rudolf Abel",category:"◐",era:"recent"},{year:1996,description:"Schaakcomputer Deep Blue verslaat wereldkampioen Garry Kasparov",category:"□",era:"recent"}],
-"2-11":[{year:1809,description:"Robert Fulton patenteert de stoomboot",category:"⚓",era:"modern"},{year:1858,description:"Bernadette Soubirous ziet de eerste verschijning in Lourdes",category:"†",era:"modern"},{year:1929,description:"Lateranenverdrag: Vaticaanstad wordt onafhankelijke staat",category:"†",era:"recent"},{year:1990,description:"Nelson Mandela wordt vrijgelaten uit de gevangenis",category:"♔",era:"recent"}],
-"2-12":[{year:1809,description:"Charles Darwin wordt geboren - grondlegger van de evolutietheorie",category:"★",era:"birthday"},{year:1809,description:"Abraham Lincoln wordt geboren - 16e president VS",category:"★",era:"birthday"},{year:1554,description:"Lady Jane Grey wordt geëxecuteerd - de 'negende-dagenkoningin'",category:"♔",era:"ancient"},{year:1912,description:"Chinese keizer Pu Yi doet afstand van de troon - einde Qing-dynastie",category:"♔",era:"recent"},{year:1924,description:"George Gershwin's 'Rhapsody in Blue' gaat in première",category:"♫",era:"recent"},{year:2004,description:"Mark Zuckerberg lanceert Facebook vanuit zijn studentenkamer",category:"□",era:"recent"}],
-"2-13":[{year:1542,description:"Catherine Howard, vijfde vrouw van Hendrik VIII, wordt onthoofd",category:"♔",era:"ancient"},{year:1689,description:"Willem III en Maria II worden samen monarchen van Engeland",category:"♔",era:"ancient"},{year:1945,description:"Bombardement op Dresden begint - controversiële bombardementen WO II",category:"⚔",era:"recent"},{year:1960,description:"Frankrijk test zijn eerste atoombom in de Sahara",category:"●",era:"recent"}],
-"2-14":[{year:269,description:"Heilige Valentinus wordt geëxecuteerd - oorsprong Valentijnsdag",category:"♥",era:"ancient"},{year:1779,description:"Kapitein James Cook wordt gedood op Hawaï",category:"☮",era:"modern"},{year:1876,description:"Alexander Graham Bell patenteert de telefoon",category:"☎",era:"modern"},{year:1929,description:"Sint-Valentijnsdagmoord in Chicago door Al Capone's bende",category:"⚔",era:"recent"}],
-"2-15":[{year:1564,description:"Galileo Galilei wordt geboren in Pisa",category:"★",era:"birthday"},{year:1898,description:"USS Maine explodeert in Havana - aanleiding Spaans-Amerikaanse oorlog",category:"⚔",era:"recent"},{year:1942,description:"Singapore capituleert aan Japanse troepen tijdens WO II",category:"⚔",era:"recent"},{year:1971,description:"Decimale muntstelsel wordt ingevoerd in Groot-Brittannië",category:"◎",era:"recent"}],
-"2-16":[{year:1804,description:"Stephen Decatur verbrandt USS Philadelphia in haven van Tripoli",category:"⚔",era:"modern"},{year:1923,description:"De graven van Toetanchamon worden geopend door Howard Carter",category:"◎",era:"recent"},{year:1959,description:"Fidel Castro wordt premier van Cuba",category:"♔",era:"recent"},{year:2005,description:"Kyoto-protocol treedt in werking",category:"◉",era:"recent"}],
-"2-17":[{year:1673,description:"Molière overlijdt na het opvoeren van zijn laatste toneelstuk",category:"☮",era:"ancient"},{year:1867,description:"Eerste schip vaart door het Suezkanaal",category:"⚓",era:"modern"},{year:1909,description:"Geronimo, beroemde Apache-leider, overlijdt",category:"☮",era:"recent"},{year:1972,description:"Volkswagen Kever breekt Ford's productierecord",category:"◙",era:"recent"}],
-"2-18":[{year:1516,description:"Maria I van Engeland wordt geboren - 'Bloody Mary'",category:"★",era:"birthday"},{year:1885,description:"Mark Twain's 'Adventures of Huckleberry Finn' wordt gepubliceerd",category:"▫",era:"modern"},{year:1930,description:"Pluto wordt ontdekt door Clyde Tombaugh",category:"●",era:"recent"},{year:1943,description:"Goebbels roept op tot 'totale oorlog' in Sportpalast speech",category:"⚔",era:"recent"}],
-"2-19":[{year:1473,description:"Nicolaus Copernicus wordt geboren - astronoom",category:"★",era:"birthday"},{year:1807,description:"Vice-president Aaron Burr wordt gearresteerd voor verraad",category:"⚖",era:"modern"},{year:1945,description:"Amerikaanse troepen landen op Iwo Jima",category:"⚔",era:"recent"},{year:1986,description:"Sovjet-Unie lanceert ruimtestation Mir",category:"◆",era:"recent"}],
-"2-20":[{year:1472,description:"Orkney-eilanden worden deel van Schotland",category:"◈",era:"ancient"},{year:1792,description:"Postwet wordt aangenomen in de VS",category:"◎",era:"modern"},{year:1962,description:"John Glenn wordt de eerste Amerikaan die de aarde omcirkelt",category:"◆",era:"recent"},{year:2003,description:"Brand in nachtclub The Station (Rhode Island) - 100 doden",category:"▲",era:"recent"}],
-"2-21":[{year:1431,description:"Proces tegen Jeanne d'Arc begint in Rouen",category:"⚖",era:"ancient"},{year:1804,description:"Eerste locomotief op rails wordt gedemonstreerd in Wales",category:"◙",era:"modern"},{year:1848,description:"Het Communistisch Manifest wordt gepubliceerd",category:"▫",era:"modern"},{year:1965,description:"Malcolm X wordt vermoord in New York",category:"☮",era:"recent"}],
-"2-22":[{year:1732,description:"George Washington wordt geboren in Virginia",category:"★",era:"birthday"},{year:1879,description:"Frank Winfield Woolworth opent zijn eerste 5-en-10-cent-winkel",category:"▣",era:"modern"},{year:1924,description:"Calvin Coolidge houdt eerste presidentiële radiotoespraak",category:"◘",era:"recent"},{year:1997,description:"Dolly het schaap, eerste gekloonde zoogdier, wordt aangekondigd",category:"●",era:"recent"}],
-"2-23":[{year:1455,description:"Gutenbergbijbel wordt voltooid - eerste gedrukte boek",category:"▫",era:"ancient"},{year:1820,description:"Cato Street-samenzwering om Britse kabinet te vermoorden verijdeld",category:"⚔",era:"modern"},{year:1945,description:"Amerikaanse vlag wordt gehesen op Mount Suribachi, Iwo Jima",category:"⚔",era:"recent"},{year:1997,description:"Onderzoekers in Schotland kondigen klonen van schaap Dolly aan",category:"●",era:"recent"}],
-"2-24":[{year:1582,description:"Paus Gregorius XIII kondigt de Gregoriaanse kalender aan",category:"†",era:"ancient"},{year:1803,description:"Het Hooggerechtshof stelt rechterlijke toetsing vast (Marbury v. Madison)",category:"⚖",era:"modern"},{year:1920,description:"Nazi-partij wordt opgericht in München",category:"♔",era:"recent"},{year:1989,description:"Ayatollah Khomeini veroordeelt Salman Rushdie ter dood",category:"▫",era:"recent"}],
-"2-25":[{year:1570,description:"Paus Pius V excommuniceert Elizabeth I van Engeland",category:"†",era:"ancient"},{year:1836,description:"Samuel Colt patenteert de Colt revolver",category:"◆",era:"modern"},{year:1956,description:"Nikita Chroesjtsjov veroordeelt Stalin in geheime toespraak",category:"♔",era:"recent"},{year:1986,description:"People Power Revolutie drijft Ferdinand Marcos uit Filipijnen",category:"♔",era:"recent"}],
-"2-26":[{year:1815,description:"Napoleon ontsnapt van Elba",category:"♔",era:"modern"},{year:1848,description:"Tweede Franse Republiek wordt uitgeroepen",category:"♔",era:"modern"},{year:1993,description:"Eerste World Trade Center-bomaanslag (onder Noord-toren)",category:"⚔",era:"recent"},{year:2012,description:"Trayvon Martin wordt neergeschoten - aanleiding Black Lives Matter",category:"⚖",era:"recent"}],
-"2-27":[{year:1594,description:"Hendrik IV wordt gekroond tot koning van Frankrijk",category:"♔",era:"ancient"},{year:1844,description:"Dominicaanse Republiek verkrijgt onafhankelijkheid van Haïti",category:"♔",era:"modern"},{year:1933,description:"Rijksdagbrand in Berlijn - gebruikt door Nazi's om macht te grijpen",category:"▲",era:"recent"},{year:1991,description:"Golfoorlog eindigt met bevrijding van Koeweit",category:"⚔",era:"recent"}],
-"2-28":[{year:1066,description:"Westminster Abbey wordt ingewijd in Londen",category:"†",era:"ancient"},{year:1784,description:"John Wesley charter de Methodist Church",category:"†",era:"modern"},{year:1986,description:"Zweedse premier Olof Palme wordt vermoord in Stockholm",category:"♔",era:"recent"},{year:1993,description:"ATF raid op de Branch Davidian compound begint in Waco",category:"⚔",era:"recent"}],
-"2-29":[{year:1504,description:"Columbus gebruikt zijn kennis van maansverduistering om te imponeren",category:"☾",era:"ancient"},{year:1720,description:"Zweden en Denemarken ondertekenen het Verdrag van Stockholm",category:"⚔",era:"modern"},{year:1960,description:"Aardbeving in Agadir, Marokko doodt meer dan 12.000 mensen",category:"▲",era:"recent"},{year:1984,description:"Pierre Trudeau kondigt zijn aftreden aan als premier van Canada",category:"♔",era:"recent"}],
-"3-1":[{year:1562,description:"Franse godsdienstoorlogen beginnen",category:"⚔",era:"ancient"},{year:1872,description:"Yellowstone wordt 's werelds eerste nationale park",category:"▲",era:"modern"},{year:2002,description:"Internationale Strafhof opgericht in Den Haag",category:"⚖",era:"recent"}],
-"3-2":[{year:1836,description:"Texas verklaart onafhankelijkheid van Mexico",category:"♔",era:"modern"},{year:1933,description:"King Kong-film gaat in première",category:"▪",era:"recent"},{year:1962,description:"Wilt Chamberlain scoort 100 punten in één NBA-wedstrijd",category:"○",era:"recent"}],
-"3-3":[{year:1847,description:"Alexander Graham Bell wordt geboren",category:"★",era:"birthday"},{year:1861,description:"Alexander II van Rusland schaft lijfeigenschap af",category:"♔",era:"modern"},{year:1991,description:"Rodney King wordt geslagen door politie (gefilmd)",category:"⚖",era:"recent"}],
-"3-4":[{year:1789,description:"Amerikaanse Grondwet treedt in werking",category:"⚖",era:"modern"},{year:1933,description:"Franklin D. Roosevelt wordt president",category:"♔",era:"recent"},{year:1994,description:"Vier terroristen schuldig bevonden aan 1993 WTC-aanslag",category:"⚖",era:"recent"}],
-"3-5":[{year:1770,description:"Boston Massacre: Britse soldaten doden vijf burgers",category:"⚔",era:"modern"},{year:1946,description:"Winston Churchill houdt 'IJzeren Gordijn' speech",category:"♔",era:"recent"},{year:1953,description:"Stalin overlijdt in Moskou",category:"♔",era:"recent"}],
-"3-6":[{year:1475,description:"Michelangelo wordt geboren in Caprese",category:"★",era:"birthday"},{year:1836,description:"De Slag bij het Alamo eindigt met Texaanse nederlaag",category:"⚔",era:"modern"},{year:1957,description:"Ghana wordt onafhankelijk van Groot-Brittannië",category:"♔",era:"recent"}],
-"3-7":[{year:321,description:"Zondag wordt officiële rustdag in Romeinse Rijk",category:"†",era:"ancient"},{year:1876,description:"Alexander Graham Bell krijgt patent op de telefoon",category:"☎",era:"modern"},{year:1965,description:"'Bloody Sunday' marcheerders worden aangevallen in Selma",category:"⚔",era:"recent"}],
-"3-8":[{year:1702,description:"Anna wordt koningin van Engeland, Schotland en Ierland",category:"♔",era:"ancient"},{year:1917,description:"Februarirevolutie begint in Rusland",category:"⚔",era:"recent"},{year:2014,description:"Malaysia Airlines vlucht MH370 verdwijnt",category:"✦",era:"recent"}],
-"3-9":[{year:1796,description:"Napoleon Bonaparte trouwt met Joséphine de Beauharnais",category:"♥",era:"modern"},{year:1959,description:"Barbie-pop wordt voor het eerst verkocht",category:"◐",era:"recent"},{year:2011,description:"Space Shuttle Discovery's laatste lancering",category:"◆",era:"recent"}],
-"3-10":[{year:1876,description:"Eerste telefoongesprek: 'Mr. Watson, come here'",category:"☎",era:"modern"},{year:1969,description:"James Earl Ray pleit schuldig voor moord op MLK",category:"⚖",era:"recent"},{year:2000,description:"NASDAQ bereikt hoogtepunt tijdens dot-com bubble",category:"◎",era:"recent"}],
-"3-11":[{year:1702,description:"Eerste Engelse dagelijkse krant wordt gepubliceerd",category:"■",era:"ancient"},{year:2004,description:"Treinaanslagen in Madrid - 191 doden",category:"⚔",era:"recent"},{year:2011,description:"Aardbeving en tsunami in Japan - Fukushima-ramp",category:"▲",era:"recent"}],
-"3-12":[{year:1933,description:"FDR houdt zijn eerste 'Fireside Chat' radiotoespraak",category:"◘",era:"recent"},{year:1938,description:"Anschluss: Duitsland annexeert Oostenrijk",category:"⚔",era:"recent"},{year:1989,description:"Tim Berners-Lee stelt het World Wide Web voor",category:"□",era:"recent"}],
-"3-13":[{year:1781,description:"William Herschel ontdekt de planeet Uranus",category:"●",era:"modern"},{year:1881,description:"Alexander II van Rusland wordt vermoord",category:"♔",era:"modern"},{year:1996,description:"Schietpartij in Dunblane, Schotland - 16 kinderen gedood",category:"●",era:"recent"}],
-"3-14":[{year:1794,description:"Eli Whitney patenteert de katoenmachine",category:"●",era:"modern"},{year:1879,description:"Albert Einstein wordt geboren (Pi Day!)",category:"★",era:"birthday"},{year:1991,description:"Birmingham Six worden vrijgelaten na 16 jaar",category:"⚖",era:"recent"}],
-"3-15":[{year:-44,description:"Julius Caesar wordt vermoord (Ides of March)",category:"♔",era:"ancient"},{year:1917,description:"Tsaar Nicolaas II doet afstand van de troon",category:"♔",era:"recent"},{year:2019,description:"Aanslag op moskeeën in Christchurch",category:"⚔",era:"recent"}],
-"3-16":[{year:1521,description:"Ferdinand Magellan bereikt de Filipijnen",category:"◈",era:"ancient"},{year:1968,description:"My Lai-massacre in Vietnam",category:"⚔",era:"recent"},{year:1988,description:"Saddam Hussein gebruikt gifgas tegen Koerden",category:"⚔",era:"recent"}],
-"3-17":[{year:461,description:"Heilige Patrick overlijdt (St. Patrick's Day)",category:"†",era:"ancient"},{year:1776,description:"Britse troepen evacueren Boston",category:"⚔",era:"modern"},{year:1969,description:"Eerste aflevering van Sesamstraat",category:"□",era:"recent"}],
-"3-18":[{year:1314,description:"Jacques de Molay, laatste grootmeester Tempeliers, wordt verbrand",category:"†",era:"ancient"},{year:1922,description:"Mahatma Gandhi wordt veroordeeld tot 6 jaar",category:"⚖",era:"recent"},{year:1965,description:"Eerste ruimtewandeling door Alexei Leonov",category:"◆",era:"recent"}],
-"3-19":[{year:1920,description:"Amerikaanse Senaat verwerpt Volkenbond",category:"◉",era:"recent"},{year:2003,description:"Begin van de Irak-oorlog met bombardementen",category:"⚔",era:"recent"},{year:2011,description:"Supermoon - maan dichtst bij aarde in 18 jaar",category:"☾",era:"recent"}],
-"3-20":[{year:1602,description:"VOC wordt opgericht in Nederland",category:"⚓",era:"ancient"},{year:1852,description:"'Uncle Tom's Cabin' wordt gepubliceerd",category:"▫",era:"modern"},{year:1995,description:"Sarin-gasaanval in Tokyo metro",category:"⚔",era:"recent"}],
-"3-21":[{year:1556,description:"Thomas Cranmer wordt verbrand",category:"†",era:"ancient"},{year:1960,description:"Sharpeville-massacre in Zuid-Afrika",category:"⚔",era:"recent"},{year:2006,description:"Twitter wordt gelanceerd",category:"□",era:"recent"}],
-"3-22":[{year:1765,description:"Stamp Act wordt aangenomen",category:"◎",era:"modern"},{year:1945,description:"Arabische Liga wordt opgericht",category:"◉",era:"recent"},{year:2016,description:"Terroristische aanslagen in Brussel",category:"⚔",era:"recent"}],
-"3-23":[{year:1775,description:"Patrick Henry: 'Give me liberty, or give me death!'",category:"⚔",era:"modern"},{year:1933,description:"Enabling Act geeft Hitler dictatoriale macht",category:"♔",era:"recent"},{year:2001,description:"Russisch ruimtestation Mir stort neer",category:"◆",era:"recent"}],
-"3-24":[{year:1882,description:"Robert Koch kondigt ontdekking tuberculose aan",category:"●",era:"modern"},{year:1989,description:"Exxon Valdez olieramp in Alaska",category:"⚓",era:"recent"},{year:2015,description:"Germanwings vlucht stort neer",category:"✦",era:"recent"}],
-"3-25":[{year:1807,description:"Slavenhandel wordt afgeschaft in Britse rijk",category:"⚖",era:"modern"},{year:1957,description:"Verdragen van Rome - oprichting EEG",category:"◉",era:"recent"},{year:2020,description:"Tokyo Olympische Spelen uitgesteld COVID-19",category:"◕",era:"recent"}],
-"3-26":[{year:1827,description:"Beethoven overlijdt in Wenen",category:"☮",era:"modern"},{year:1953,description:"Jonas Salk kondigt poliovaccin aan",category:"●",era:"recent"},{year:1979,description:"Camp David Akkoorden Egypte-Israël",category:"◉",era:"recent"}],
-"3-27":[{year:1625,description:"Karel I wordt koning van Engeland",category:"♔",era:"ancient"},{year:1964,description:"Grote aardbeving in Alaska - 9.2 magnitude",category:"▲",era:"recent"},{year:1977,description:"Dodelijkste vliegramp ooit - Tenerife (583 doden)",category:"✦",era:"recent"}],
-"3-28":[{year:1854,description:"Krimoorlog begint",category:"⚔",era:"modern"},{year:1979,description:"Three Mile Island kerncentrale-incident",category:"☢",era:"recent"},{year:2005,description:"Aardbeving in Sumatra - 1000+ doden",category:"▲",era:"recent"}],
-"3-29":[{year:1461,description:"Slag bij Towton - bloedigste slag Engelse bodem",category:"⚔",era:"ancient"},{year:1973,description:"Laatste Amerikaanse troepen verlaten Vietnam",category:"⚔",era:"recent"},{year:2004,description:"Ierland eerste land met rookverbod werkplekken",category:"⚖",era:"recent"}],
-"3-30":[{year:1842,description:"Ether wordt voor eerst gebruikt als anesthesie",category:"●",era:"modern"},{year:1981,description:"President Reagan wordt neergeschoten",category:"⚔",era:"recent"},{year:1999,description:"The Matrix-film wordt uitgebracht",category:"▪",era:"recent"}],
-"3-31":[{year:1492,description:"Spanje kondigt verdrijving van de Joden aan",category:"⚖",era:"ancient"},{year:1889,description:"De Eiffeltoren wordt officieel geopend",category:"◈",era:"modern"},{year:1959,description:"Dalai Lama vlucht naar India",category:"†",era:"recent"}],
-"4-1":[{year:1789,description:"Huis van Afgevaardigden VS eerste zitting",category:"♔",era:"modern"},{year:1976,description:"Apple Computer wordt opgericht door Jobs en Wozniak",category:"□",era:"recent"}],
-"4-2":[{year:1513,description:"Ponce de León ontdekt Florida",category:"◈",era:"ancient"},{year:1982,description:"Falklandoorlog begint",category:"⚔",era:"recent"}],
-"4-3":[{year:1860,description:"Pony Express begint postdienst",category:"◙",era:"modern"},{year:1948,description:"Marshall Plan wordt goedgekeurd",category:"◉",era:"recent"}],
-"4-4":[{year:1581,description:"Francis Drake wordt geadeld door Elizabeth I",category:"⚔",era:"ancient"},{year:1968,description:"Martin Luther King Jr. wordt vermoord",category:"☮",era:"recent"}],
-"4-5":[{year:1614,description:"Pocahontas trouwt met John Rolfe",category:"♥",era:"ancient"},{year:1955,description:"Winston Churchill treedt af als premier",category:"♔",era:"recent"}],
-"4-6":[{year:1896,description:"Eerste moderne Olympische Spelen in Athene",category:"◕",era:"recent"},{year:1994,description:"Rwandese genocide begint",category:"⚔",era:"recent"}],
-"4-7":[{year:1827,description:"Lucifers worden uitgevonden door John Walker",category:"●",era:"modern"},{year:1948,description:"Wereldgezondheidsorganisatie (WHO) wordt opgericht",category:"◉",era:"recent"}],
-"4-8":[{year:1513,description:"Ontdekking van Florida door Ponce de León",category:"◈",era:"ancient"},{year:1974,description:"Hank Aaron slaat zijn 715e homerun",category:"○",era:"recent"}],
-"4-9":[{year:1865,description:"Robert E. Lee geeft zich over - einde Amerikaanse Burgeroorlog",category:"⚔",era:"modern"},{year:2003,description:"Standbeeld van Saddam Hussein valt in Bagdad",category:"⚔",era:"recent"}],
-"4-10":[{year:1815,description:"Vulkaan Tambora grootste uitbarsting in geschiedenis",category:"▲",era:"modern"},{year:1912,description:"Titanic vertrekt op haar noodlottige reis",category:"⚓",era:"recent"}],
-"4-11":[{year:1713,description:"Verdrag van Utrecht beëindigt Spaanse Successieoorlog",category:"⚔",era:"ancient"},{year:1961,description:"Proces tegen Adolf Eichmann begint",category:"⚖",era:"recent"}],
-"4-12":[{year:1606,description:"Eerste Union Flag van Groot-Brittannië",category:"■",era:"ancient"},{year:1961,description:"Joeri Gagarin wordt eerste mens in de ruimte",category:"◆",era:"recent"}],
-"4-13":[{year:1742,description:"Händel's Messiah gaat in première in Dublin",category:"♫",era:"ancient"},{year:1970,description:"Apollo 13 explosie: 'Houston, we have a problem'",category:"◆",era:"recent"}],
-"4-14":[{year:1865,description:"President Abraham Lincoln wordt neergeschoten",category:"♔",era:"modern"},{year:1912,description:"Titanic ramt een ijsberg",category:"⚓",era:"recent"}],
-"4-15":[{year:1452,description:"Leonardo da Vinci wordt geboren",category:"★",era:"birthday"},{year:1865,description:"Abraham Lincoln overlijdt",category:"☮",era:"modern"},{year:1912,description:"De Titanic zinkt",category:"⚓",era:"recent"},{year:1989,description:"Hillsborough-ramp: 96 voetbalfans sterven",category:"●",era:"recent"}],
-"4-16":[{year:1889,description:"Charlie Chaplin wordt geboren",category:"★",era:"birthday"},{year:1947,description:"Texas City-ramp - grootste industriële ramp VS",category:"▲",era:"recent"}],
-"4-17":[{year:1961,description:"Varkensbaai-invasie in Cuba",category:"⚔",era:"recent"},{year:1964,description:"Ford Mustang wordt geïntroduceerd",category:"◙",era:"recent"}],
-"4-18":[{year:1506,description:"Oude St. Pieter wordt afgebroken",category:"†",era:"ancient"},{year:1906,description:"San Francisco aardbeving",category:"▲",era:"recent"}],
-"4-19":[{year:1775,description:"Slag bij Lexington en Concord - begin Amerikaanse Revolutie",category:"⚔",era:"modern"},{year:1993,description:"Waco-brand beëindigt beleg",category:"▲",era:"recent"}],
-"4-20":[{year:1889,description:"Adolf Hitler wordt geboren",category:"★",era:"birthday"},{year:1999,description:"Schietpartij op Columbine High School",category:"●",era:"recent"}],
-"4-21":[{year:-753,description:"Rome wordt gesticht (volgens legende)",category:"▣",era:"ancient"},{year:1926,description:"Elizabeth II wordt geboren",category:"★",era:"birthday"}],
-"4-22":[{year:1915,description:"Begin van gasaanvallen tijdens Tweede Slag om Ieper",category:"⚔",era:"recent"},{year:1970,description:"Eerste Earth Day",category:"◉",era:"recent"}],
-"4-23":[{year:1564,description:"William Shakespeare wordt geboren (en overlijdt in 1616)",category:"★",era:"birthday"},{year:1968,description:"Eerste Earth Day gevierd",category:"◉",era:"recent"}],
-"4-24":[{year:1800,description:"Bibliotheek van het Congres wordt opgericht",category:"▫",era:"modern"},{year:1990,description:"Hubble Space Telescope wordt gelanceerd",category:"◆",era:"recent"}],
-"4-25":[{year:1792,description:"Eerste gebruik van de guillotine in Frankrijk",category:"⚔",era:"modern"},{year:1945,description:"VN-conferentie begint in San Francisco",category:"◉",era:"recent"}],
-"4-26":[{year:121,description:"Marcus Aurelius wordt geboren",category:"★",era:"birthday"},{year:1937,description:"Guernica wordt gebombardeerd",category:"⚔",era:"recent"},{year:1986,description:"Tsjernobyl nucleaire ramp",category:"☢",era:"recent"}],
-"4-27":[{year:1521,description:"Ferdinand Magellan wordt gedood op de Filipijnen",category:"☮",era:"ancient"},{year:1994,description:"Eerste democratische verkiezingen in Zuid-Afrika",category:"♔",era:"recent"}],
-"4-28":[{year:1789,description:"Muiterij op de Bounty",category:"⚔",era:"modern"},{year:1945,description:"Benito Mussolini wordt geëxecuteerd",category:"⚔",era:"recent"}],
-"4-29":[{year:1945,description:"Adolf Hitler trouwt met Eva Braun",category:"⚔",era:"recent"},{year:2011,description:"Koninklijk huwelijk William en Kate",category:"♔",era:"recent"}],
-"4-30":[{year:1789,description:"George Washington wordt geïnaugureerd als eerste president",category:"♔",era:"modern"},{year:1945,description:"Adolf Hitler pleegt zelfmoord",category:"⚔",era:"recent"},{year:1975,description:"Saigon valt - einde Vietnamoorlog",category:"⚔",era:"recent"}],
-"5-1":[{year:1707,description:"Act of Union verenigt Engeland en Schotland",category:"♔",era:"ancient"},{year:1931,description:"Empire State Building wordt geopend",category:"◈",era:"recent"}],
-"5-2":[{year:1536,description:"Anne Boleyn wordt gearresteerd",category:"♔",era:"ancient"},{year:1945,description:"Berlijn valt aan Sovjet-troepen",category:"⚔",era:"recent"}],
-"5-3":[{year:1791,description:"Poolse Grondwet - eerste in Europa",category:"⚖",era:"modern"},{year:1979,description:"Margaret Thatcher wordt premier",category:"♔",era:"recent"}],
-"5-4":[{year:1886,description:"Haymarket Square rel in Chicago",category:"⚔",era:"modern"},{year:1970,description:"Kent State schietpartij",category:"●",era:"recent"}],
-"5-5":[{year:1862,description:"Slag bij Puebla (Cinco de Mayo)",category:"⚔",era:"modern"},{year:1945,description:"Bevrijding van Nederland",category:"⚔",era:"recent"},{year:1961,description:"Alan Shepard eerste Amerikaan in ruimte",category:"◆",era:"recent"}],
-"5-6":[{year:1527,description:"Sacco di Roma door keizerlijke troepen",category:"⚔",era:"ancient"},{year:1937,description:"Hindenburg-ramp",category:"▲",era:"recent"}],
-"5-7":[{year:1429,description:"Jeanne d'Arc bevrijdt Orléans",category:"⚔",era:"ancient"},{year:1915,description:"Lusitania wordt gezonken",category:"⚓",era:"recent"},{year:1945,description:"Duitsland capituleert",category:"⚔",era:"recent"}],
-"5-8":[{year:1886,description:"Coca-Cola wordt voor het eerst verkocht",category:"◔",era:"modern"},{year:1945,description:"VE Day - Victory in Europe Day",category:"⚔",era:"recent"}],
-"5-9":[{year:1502,description:"Columbus begint vierde reis naar Amerika",category:"⚓",era:"ancient"},{year:1950,description:"Schuman-verklaring - begin Europese integratie",category:"◉",era:"recent"}],
-"5-10":[{year:1869,description:"Eerste trans-continentale spoorlijn voltooid VS",category:"◙",era:"modern"},{year:1940,description:"Winston Churchill wordt premier",category:"♔",era:"recent"}],
-"5-11":[{year:1858,description:"Minnesota wordt de 32e staat",category:"♔",era:"modern"},{year:1997,description:"Deep Blue verslaat Garry Kasparov definitief",category:"□",era:"recent"}],
-"5-12":[{year:1932,description:"Lindbergh baby wordt gevonden",category:"●",era:"recent"},{year:2008,description:"Sichuan aardbeving - 87.000 doden",category:"▲",era:"recent"}],
-"5-13":[{year:1607,description:"Jamestown kolonie wordt gesticht",category:"◈",era:"ancient"},{year:1948,description:"Staat Israël wordt uitgeroepen",category:"♔",era:"recent"}],
-"5-14":[{year:1796,description:"Edward Jenner test eerste pokken vaccinatie",category:"●",era:"modern"},{year:1948,description:"Staat Israël wordt erkend",category:"♔",era:"recent"},{year:1940,description:"Nederland capituleert",category:"⚔",era:"recent"}],
-"5-15":[{year:1618,description:"Johannes Kepler ontdekt derde planetaire wet",category:"●",era:"ancient"},{year:1940,description:"Eerste McDonald's restaurant",category:"◘",era:"recent"}],
-"5-16":[{year:1770,description:"Marie Antoinette trouwt met de Dauphin",category:"♔",era:"modern"},{year:1943,description:"Dambusters raid",category:"⚔",era:"recent"}],
-"5-17":[{year:1749,description:"Edward Jenner wordt geboren",category:"★",era:"birthday"},{year:1954,description:"Brown v. Board of Education",category:"⚖",era:"recent"}],
-"5-18":[{year:1302,description:"Brugse Metten - opstand in Vlaanderen",category:"⚔",era:"ancient"},{year:1980,description:"Mount St. Helens uitbarsting",category:"▲",era:"recent"}],
-"5-19":[{year:1536,description:"Anne Boleyn wordt geëxecuteerd",category:"♔",era:"ancient"},{year:1643,description:"Lodewijk XIV wordt koning van Frankrijk op 4-jarige leeftijd",category:"♔",era:"ancient"}],
-"5-20":[{year:1498,description:"Vasco da Gama arriveert in India",category:"⚓",era:"ancient"},{year:1927,description:"Charles Lindbergh landt in Parijs na solo-vlucht",category:"✦",era:"recent"}],
-"5-21":[{year:1471,description:"Albrecht Dürer wordt geboren",category:"★",era:"birthday"},{year:1927,description:"Charles Lindbergh landt in Parijs",category:"✦",era:"recent"}],
-"5-22":[{year:1455,description:"Wars of the Roses begint",category:"⚔",era:"ancient"},{year:1992,description:"Johnny Carson's laatste Tonight Show",category:"□",era:"recent"}],
-"5-23":[{year:1430,description:"Jeanne d'Arc wordt gevangen genomen",category:"⚔",era:"ancient"},{year:1960,description:"Chili aardbeving - sterkste ooit gemeten (9.5)",category:"▲",era:"recent"}],
-"5-24":[{year:1626,description:"Peter Minuit koopt Manhattan voor $24",category:"◎",era:"ancient"},{year:1844,description:"Eerste telegram: 'What hath God wrought'",category:"☎",era:"modern"}],
-"5-25":[{year:1810,description:"Argentinië onafhankelijk van Spanje",category:"♔",era:"modern"},{year:1977,description:"Star Wars gaat in première",category:"▪",era:"recent"}],
-"5-26":[{year:1897,description:"Bram Stoker's Dracula wordt gepubliceerd",category:"▫",era:"recent"},{year:1940,description:"Evacuatie Duinkerken begint",category:"⚔",era:"recent"}],
-"5-27":[{year:1937,description:"Golden Gate Bridge wordt geopend",category:"▬",era:"recent"},{year:1941,description:"Bismarck wordt gezonken",category:"⚓",era:"recent"}],
-"5-28":[{year:-585,description:"Thales voorspelt zonsverduistering",category:"●",era:"ancient"},{year:1961,description:"Amnesty International wordt opgericht",category:"◉",era:"recent"}],
-"5-29":[{year:1453,description:"Constantinopel valt - einde Byzantijnse Rijk",category:"⚔",era:"ancient"},{year:1953,description:"Edmund Hillary en Tenzing Norgay beklimmen Mount Everest",category:"▲",era:"recent"}],
-"5-30":[{year:1431,description:"Jeanne d'Arc wordt verbrand",category:"⚔",era:"ancient"},{year:1536,description:"Henry VIII trouwt met Jane Seymour",category:"♔",era:"ancient"}],
-"5-31":[{year:1911,description:"Titanic wordt te water gelaten",category:"⚓",era:"recent"},{year:1962,description:"Adolf Eichmann wordt geëxecuteerd",category:"⚖",era:"recent"}],
-"6-1":[{year:1495,description:"Eerste geschreven vermelding van Scotch whisky",category:"◔",era:"ancient"},{year:1980,description:"CNN wordt gelanceerd",category:"□",era:"recent"}],
-"6-2":[{year:455,description:"Vandalen plunderen Rome",category:"⚔",era:"ancient"},{year:1953,description:"Kroning van Elizabeth II",category:"♔",era:"recent"}],
-"6-3":[{year:1770,description:"Kapitein Cook ontdekt Australië's oostkust",category:"◈",era:"modern"},{year:1989,description:"Ayatollah Khomeini overlijdt",category:"♔",era:"recent"}],
-"6-4":[{year:1783,description:"Eerste ballonvlucht door Montgolfier broers",category:"◯",era:"modern"},{year:1989,description:"Tiananmen Square massacre",category:"⚔",era:"recent"}],
-"6-5":[{year:1968,description:"Robert F. Kennedy wordt neergeschoten",category:"⚔",era:"recent"},{year:1975,description:"Suezkanaal heropent",category:"⚓",era:"recent"}],
-"6-6":[{year:1844,description:"YMCA wordt opgericht",category:"▫",era:"modern"},{year:1944,description:"D-Day: Geallieerde invasie in Normandië",category:"⚔",era:"recent"},{year:1984,description:"Tetris wordt gepubliceerd",category:"□",era:"recent"}],
-"6-7":[{year:1099,description:"Jeruzalem wordt belegerd tijdens Eerste Kruistocht",category:"⚔",era:"ancient"},{year:1929,description:"Lateran verdragen tussen Vaticaan en Italië",category:"†",era:"recent"}],
-"6-8":[{year:632,description:"Profeet Mohammed overlijdt",category:"†",era:"ancient"},{year:1949,description:"George Orwell's '1984' wordt gepubliceerd",category:"▫",era:"recent"}],
-"6-9":[{year:68,description:"Keizer Nero pleegt zelfmoord",category:"♔",era:"ancient"},{year:1934,description:"Donald Duck maakt zijn debuut",category:"◘",era:"recent"}],
-"6-10":[{year:1190,description:"Frederick Barbarossa verdrinkt",category:"♔",era:"ancient"},{year:1940,description:"Noorwegen capituleert aan Duitsland",category:"⚔",era:"recent"}],
-"6-11":[{year:1509,description:"Henry VIII trouwt met Catherine of Aragon",category:"♔",era:"ancient"},{year:1963,description:"JFK American University speech",category:"♔",era:"recent"}],
-"6-12":[{year:1665,description:"Engels-Nederlandse oorlog begint",category:"⚔",era:"ancient"},{year:1964,description:"Nelson Mandela veroordeeld tot levenslang",category:"⚖",era:"recent"}],
-"6-13":[{year:-323,description:"Alexander de Grote overlijdt",category:"♔",era:"ancient"},{year:1966,description:"Miranda rechten vastgesteld",category:"⚖",era:"recent"}],
-"6-14":[{year:1777,description:"Stars and Stripes vlag aangenomen",category:"■",era:"modern"},{year:1982,description:"Falklandoorlog eindigt",category:"⚔",era:"recent"}],
-"6-15":[{year:1215,description:"Magna Carta wordt ondertekend",category:"⚖",era:"ancient"},{year:1846,description:"Oregon Treaty vastgesteld",category:"◈",era:"modern"}],
-"6-16":[{year:1963,description:"Valentina Teresjkova eerste vrouw in ruimte",category:"◆",era:"recent"},{year:1972,description:"Watergate inbraak",category:"⚖",era:"recent"}],
-"6-17":[{year:1579,description:"Francis Drake landt in Californië",category:"⚓",era:"ancient"},{year:1972,description:"Watergate scandal begint",category:"⚖",era:"recent"}],
-"6-18":[{year:1815,description:"Slag bij Waterloo",category:"⚔",era:"modern"},{year:1983,description:"Sally Ride eerste Amerikaanse vrouw in ruimte",category:"◆",era:"recent"}],
-"6-19":[{year:1867,description:"Maximiliaan van Mexico wordt geëxecuteerd",category:"♔",era:"modern"},{year:1865,description:"Juneteenth - einde slavernij VS",category:"⚖",era:"modern"}],
-"6-20":[{year:1789,description:"Tennisbaaneed tijdens Franse Revolutie",category:"⚔",era:"modern"},{year:1837,description:"Victoria wordt koningin",category:"♔",era:"modern"}],
-"6-21":[{year:1813,description:"Slag bij Vitoria",category:"⚔",era:"modern"},{year:1948,description:"Columbia Records introduceert LP",category:"♫",era:"recent"}],
-"6-22":[{year:1611,description:"Henry Hudson ontdekt Hudson Bay",category:"◈",era:"ancient"},{year:1940,description:"Frankrijk capituleert aan Duitsland",category:"⚔",era:"recent"}],
-"6-23":[{year:1314,description:"Slag bij Bannockburn",category:"⚔",era:"ancient"},{year:1972,description:"Title IX goedgekeurd",category:"⚖",era:"recent"}],
-"6-24":[{year:1509,description:"Henry VIII wordt gekroond",category:"♔",era:"ancient"},{year:1894,description:"IOC wordt opgericht",category:"◕",era:"recent"}],
-"6-25":[{year:1876,description:"Slag bij Little Bighorn (Custer's Last Stand)",category:"⚔",era:"modern"},{year:1950,description:"Koreaanse oorlog begint",category:"⚔",era:"recent"}],
-"6-26":[{year:1284,description:"Pied Piper van Hamelen (volgens legende)",category:"▫",era:"ancient"},{year:1945,description:"VN Charter wordt ondertekend",category:"◉",era:"recent"}],
-"6-27":[{year:1950,description:"Koreaanse oorlog: Seoul valt",category:"⚔",era:"recent"},{year:2007,description:"Tony Blair treedt af als premier",category:"♔",era:"recent"}],
-"6-28":[{year:1778,description:"Slag bij Monmouth",category:"⚔",era:"modern"},{year:1914,description:"Aartshertog Franz Ferdinand wordt vermoord",category:"⚔",era:"recent"},{year:1919,description:"Verdrag van Versailles wordt getekend",category:"⚔",era:"recent"}],
-"6-29":[{year:1613,description:"Globe Theatre brand in Londen",category:"▲",era:"ancient"},{year:1956,description:"Marilyn Monroe trouwt met Arthur Miller",category:"♥",era:"recent"}],
-"6-30":[{year:1520,description:"Spaanse conquistadors vluchten uit Tenochtitlan",category:"⚔",era:"ancient"},{year:1936,description:"Gone with the Wind wordt gepubliceerd",category:"▫",era:"recent"}],
-"7-1":[{year:1520,description:"Montezuma overlijdt",category:"♔",era:"ancient"},{year:1863,description:"Slag bij Gettysburg begint",category:"⚔",era:"modern"},{year:1997,description:"Hong Kong wordt teruggegeven aan China",category:"♔",era:"recent"}],
-"7-2":[{year:1504,description:"Bogdan III wordt koning van Moldavië",category:"♔",era:"ancient"},{year:1937,description:"Amelia Earhart verdwijnt",category:"✦",era:"recent"}],
-"7-3":[{year:324,description:"Slag bij Adrianopolis",category:"⚔",era:"ancient"},{year:1608,description:"Quebec wordt gesticht",category:"◈",era:"ancient"}],
-"7-4":[{year:1054,description:"Chinese astronomen zien supernova",category:"★",era:"ancient"},{year:1776,description:"Amerikaanse Onafhankelijkheidsverklaring",category:"♔",era:"modern"},{year:1865,description:"Alice in Wonderland wordt gepubliceerd",category:"▫",era:"modern"}],
-"7-5":[{year:1687,description:"Newton's Principia wordt gepubliceerd",category:"●",era:"ancient"},{year:1811,description:"Venezuela verklaart onafhankelijkheid",category:"♔",era:"modern"}],
-"7-6":[{year:1535,description:"Thomas More wordt onthoofd",category:"♔",era:"ancient"},{year:1957,description:"Althea Gibson wint Wimbledon - eerste Afro-Amerikaan",category:"○",era:"recent"}],
-"7-7":[{year:1456,description:"Jeanne d'Arc wordt gerehabiliteerd",category:"†",era:"ancient"},{year:1930,description:"Eerste FIFA Wereldkampioenschap voetbal",category:"○",era:"recent"}],
-"7-8":[{year:1497,description:"Vasco da Gama vertrekt naar India",category:"⚓",era:"ancient"},{year:1947,description:"Roswell UFO-incident",category:"◯",era:"recent"}],
-"7-9":[{year:1540,description:"Henry VIII scheidt van Anne of Cleves",category:"♔",era:"ancient"},{year:1955,description:"Rock Around the Clock wordt nr. 1",category:"♫",era:"recent"}],
-"7-10":[{year:1553,description:"Lady Jane Grey wordt koningin (9 dagen)",category:"♔",era:"ancient"},{year:1973,description:"Bahamas wordt onafhankelijk",category:"♔",era:"recent"}],
-"7-11":[{year:1533,description:"Henry VIII wordt geëxcommuniceerd",category:"†",era:"ancient"},{year:1995,description:"Srebrenica-massacre begint",category:"⚔",era:"recent"}],
-"7-12":[{year:-100,description:"Julius Caesar wordt geboren",category:"★",era:"birthday"},{year:1975,description:"São Tomé en Príncipe onafhankelijk",category:"♔",era:"recent"}],
-"7-13":[{year:1793,description:"Jean-Paul Marat wordt vermoord",category:"⚔",era:"modern"},{year:1985,description:"Live Aid concert",category:"♫",era:"recent"}],
-"7-14":[{year:1789,description:"Bestorming van de Bastille",category:"⚔",era:"modern"},{year:1969,description:"Voetbaloorlog tussen El Salvador en Honduras",category:"⚔",era:"recent"}],
-"7-15":[{year:1606,description:"Rembrandt wordt geboren",category:"★",era:"birthday"},{year:1918,description:"Laatste Russische tsaar wordt gedood",category:"♔",era:"recent"}],
-"7-16":[{year:622,description:"Islamitische kalender begint",category:"†",era:"ancient"},{year:1945,description:"Trinity test - eerste atoombom",category:"●",era:"recent"}],
-"7-17":[{year:1429,description:"Charles VII wordt gekroond in Reims",category:"♔",era:"ancient"},{year:1945,description:"Potsdam Conferentie begint",category:"◉",era:"recent"}],
-"7-18":[{year:64,description:"Grote Brand van Rome begint",category:"▲",era:"ancient"},{year:1925,description:"Mein Kampf wordt gepubliceerd",category:"▫",era:"recent"}],
-"7-19":[{year:1848,description:"Seneca Falls vrouwenrechten conventie",category:"⚖",era:"modern"},{year:1870,description:"Pauselijke onfeilbaarheid verkondigd",category:"†",era:"modern"}],
-"7-20":[{year:-356,description:"Alexander de Grote wordt geboren",category:"★",era:"birthday"},{year:1969,description:"Apollo 11 landt op de maan",category:"◆",era:"recent"},{year:1944,description:"Operatie Walküre - aanslag op Hitler",category:"⚔",era:"recent"}],
-"7-21":[{year:1831,description:"België wordt onafhankelijk",category:"♔",era:"modern"},{year:1949,description:"NATO wordt opgericht",category:"◉",era:"recent"}],
-"7-22":[{year:1099,description:"Jeruzalem wordt veroverd tijdens Eerste Kruistocht",category:"⚔",era:"ancient"},{year:1946,description:"King David Hotel wordt gebombardeerd",category:"⚔",era:"recent"}],
-"7-23":[{year:1952,description:"Egyptische revolutie",category:"♔",era:"recent"},{year:2011,description:"Amy Winehouse overlijdt",category:"☮",era:"recent"}],
-"7-24":[{year:1783,description:"Simón Bolívar wordt geboren",category:"★",era:"birthday"},{year:1911,description:"Machu Picchu wordt ontdekt",category:"▣",era:"recent"}],
-"7-25":[{year:1908,description:"Eerste Model T Ford wordt geproduceerd",category:"◙",era:"recent"},{year:1965,description:"Bob Dylan gaat elektrisch op Newport Folk Festival",category:"♫",era:"recent"}],
-"7-26":[{year:1581,description:"Plakkaat van Verlatinghe",category:"♔",era:"ancient"},{year:1956,description:"Andrea Doria zinkt",category:"⚓",era:"recent"}],
-"7-27":[{year:1794,description:"Thermidoriaanse Reactie - val van Robespierre",category:"⚔",era:"modern"},{year:1953,description:"Koreaanse wapenstilstand",category:"⚔",era:"recent"}],
-"7-28":[{year:1540,description:"Thomas Cromwell wordt geëxecuteerd",category:"♔",era:"ancient"},{year:1914,description:"Eerste Wereldoorlog begint officieel",category:"⚔",era:"recent"}],
-"7-29":[{year:1588,description:"Spaanse Armada wordt verslagen",category:"⚔",era:"ancient"},{year:1945,description:"Vliegtuig botst tegen Empire State Building",category:"✦",era:"recent"}],
-"7-30":[{year:1619,description:"Eerste slaven arriveren in Jamestown",category:"⚖",era:"ancient"},{year:1966,description:"Engeland wint FIFA Wereldkampioenschap",category:"○",era:"recent"}],
-"7-31":[{year:1502,description:"Columbus ontdekt Jamaica",category:"◈",era:"ancient"},{year:1945,description:"Potsdam Conferentie eindigt",category:"◉",era:"recent"}],
-"8-1":[{year:-30,description:"Egypte wordt Romeinse provincie",category:"♔",era:"ancient"},{year:1798,description:"Slag bij de Nijl",category:"⚔",era:"modern"},{year:1981,description:"MTV wordt gelanceerd",category:"□",era:"recent"}],
-"8-2":[{year:-216,description:"Slag bij Cannae",category:"⚔",era:"ancient"},{year:1934,description:"Hitler wordt Führer van Duitsland",category:"♔",era:"recent"}],
-"8-3":[{year:1492,description:"Columbus vertrekt op zijn eerste reis",category:"⚓",era:"ancient"},{year:1914,description:"Duitsland verklaart Frankrijk de oorlog",category:"⚔",era:"recent"}],
-"8-4":[{year:1693,description:"Dom Pérignon vindt champagne uit (volgens legende)",category:"◔",era:"ancient"},{year:1914,description:"Groot-Brittannië verklaart Duitsland oorlog",category:"⚔",era:"recent"}],
-"8-5":[{year:1858,description:"Eerste trans-Atlantische telegraafkabel",category:"☎",era:"modern"},{year:1962,description:"Marilyn Monroe overlijdt",category:"☮",era:"recent"}],
-"8-6":[{year:1806,description:"Heilig Roomse Rijk eindigt",category:"♔",era:"modern"},{year:1945,description:"Atoombom op Hiroshima",category:"●",era:"recent"}],
-"8-7":[{year:1782,description:"Washington creëert Purple Heart",category:"◕",era:"modern"},{year:1998,description:"VS ambassades in Afrika gebombardeerd",category:"⚔",era:"recent"}],
-"8-8":[{year:1786,description:"Mont Blanc wordt voor het eerst beklommen",category:"▲",era:"modern"},{year:1974,description:"Richard Nixon treedt af als president",category:"♔",era:"recent"}],
-"8-9":[{year:1945,description:"Atoombom op Nagasaki",category:"●",era:"recent"},{year:1965,description:"Singapore wordt onafhankelijk",category:"♔",era:"recent"}],
-"8-10":[{year:1519,description:"Magellan vertrekt op zijn wereldreis",category:"⚓",era:"ancient"},{year:1846,description:"Smithsonian Institution wordt opgericht",category:"▣",era:"modern"}],
-"8-11":[{year:1492,description:"Rodrigo Borgia wordt paus Alexander VI",category:"†",era:"ancient"},{year:1981,description:"IBM PC wordt geïntroduceerd",category:"□",era:"recent"}],
-"8-12":[{year:1687,description:"Slag bij Mohács",category:"⚔",era:"ancient"},{year:1898,description:"Hawaï wordt VS territorium",category:"♔",era:"recent"}],
-"8-13":[{year:1521,description:"Tenochtitlan valt aan Cortés",category:"⚔",era:"ancient"},{year:1961,description:"Bouw Berlijnse Muur begint",category:"⚔",era:"recent"}],
-"8-14":[{year:1900,description:"Internationale troepen bevrijden Peking tijdens Bokseropstand",category:"⚔",era:"recent"},{year:1947,description:"India en Pakistan worden onafhankelijk",category:"♔",era:"recent"}],
-"8-15":[{year:1769,description:"Napoleon Bonaparte wordt geboren",category:"★",era:"birthday"},{year:1945,description:"Japan capituleert - einde WO II",category:"⚔",era:"recent"}],
-"8-16":[{year:1780,description:"Slag bij Camden",category:"⚔",era:"modern"},{year:1977,description:"Elvis Presley overlijdt",category:"☮",era:"recent"}],
-"8-17":[{year:1896,description:"Klondike Gold Rush begint",category:"◎",era:"recent"},{year:1945,description:"Indonesië verklaart onafhankelijkheid",category:"♔",era:"recent"}],
-"8-18":[{year:1587,description:"Virginia Dare - eerste Engelse baby geboren in Amerika",category:"★",era:"ancient"},{year:1920,description:"19e Amendement - vrouwenstemrecht VS",category:"⚖",era:"recent"}],
-"8-19":[{year:43,description:"Augustus wordt Romeins consul",category:"♔",era:"ancient"},{year:1991,description:"Staatsgreep tegen Gorbatsjov",category:"♔",era:"recent"}],
-"8-20":[{year:636,description:"Slag bij Yarmouk",category:"⚔",era:"ancient"},{year:1968,description:"Praagse Lente wordt neergeslagen",category:"⚔",era:"recent"}],
-"8-21":[{year:1911,description:"Mona Lisa wordt gestolen",category:"◈",era:"recent"},{year:1959,description:"Hawaï wordt 50e staat",category:"♔",era:"recent"}],
-"8-22":[{year:1485,description:"Slag bij Bosworth Field",category:"⚔",era:"ancient"},{year:1902,description:"Cadillac Motor Company wordt opgericht",category:"◙",era:"recent"}],
-"8-23":[{year:79,description:"Vesuvius uitbarsting vernietigt Pompeii",category:"▲",era:"ancient"},{year:1944,description:"Parijs wordt bevrijd",category:"⚔",era:"recent"}],
-"8-24":[{year:410,description:"Visigoths plunderen Rome",category:"⚔",era:"ancient"},{year:1814,description:"Witte Huis wordt verbrand door Britten",category:"▲",era:"modern"}],
-"8-25":[{year:1768,description:"James Cook begint eerste grote reis",category:"⚓",era:"modern"},{year:1920,description:"Vrouwenstemrecht wordt geratificeerd VS",category:"⚖",era:"recent"}],
-"8-26":[{year:1346,description:"Slag bij Crécy",category:"⚔",era:"ancient"},{year:1789,description:"Verklaring van de Rechten van de Mens Frankrijk",category:"⚖",era:"modern"}],
-"8-27":[{year:1883,description:"Krakatoa explodeert",category:"▲",era:"modern"},{year:1928,description:"Kellogg-Briand Pact wordt ondertekend",category:"◉",era:"recent"}],
-"8-28":[{year:1565,description:"St. Augustine Florida wordt gesticht",category:"◈",era:"ancient"},{year:1963,description:"Martin Luther King 'I Have a Dream' speech",category:"♔",era:"recent"}],
-"8-29":[{year:1831,description:"Michael Faraday ontdekt elektromagnetisme",category:"●",era:"modern"},{year:2005,description:"Orkaan Katrina treft New Orleans",category:"◉",era:"recent"}],
-"8-30":[{year:-30,description:"Cleopatra pleegt zelfmoord",category:"♔",era:"ancient"},{year:1862,description:"Tweede Slag bij Bull Run",category:"⚔",era:"modern"}],
-"8-31":[{year:1864,description:"Slag bij Atlanta",category:"⚔",era:"modern"},{year:1997,description:"Prinses Diana overlijdt",category:"☮",era:"recent"}],
-"9-1":[{year:1715,description:"Lodewijk XIV overlijdt",category:"♔",era:"ancient"},{year:1939,description:"Duitsland valt Polen binnen - begin WO II",category:"⚔",era:"recent"}],
-"9-2":[{year:-31,description:"Slag bij Actium",category:"⚔",era:"ancient"},{year:1945,description:"Japan tekent officiële capitulatie",category:"⚔",era:"recent"}],
-"9-3":[{year:301,description:"San Marino wordt opgericht",category:"♔",era:"ancient"},{year:1939,description:"Groot-Brittannië en Frankrijk verklaren Duitsland oorlog",category:"⚔",era:"recent"}],
-"9-4":[{year:476,description:"Romulus Augustulus wordt afgezet - val West-Rome",category:"♔",era:"ancient"},{year:1957,description:"Little Rock Nine schoolintegratie",category:"⚖",era:"recent"}],
-"9-5":[{year:1698,description:"Rusland voert baardbelasting in",category:"◎",era:"ancient"},{year:1972,description:"München Olympische Spelen moorden",category:"⚔",era:"recent"}],
-"9-6":[{year:1522,description:"Magellan's schip keert terug na wereldreis",category:"⚓",era:"ancient"},{year:1991,description:"Sovjet-Unie erkent Baltische onafhankelijkheid",category:"♔",era:"recent"}],
-"9-7":[{year:1812,description:"Slag bij Borodino",category:"⚔",era:"modern"},{year:1940,description:"Londen Blitz begint",category:"⚔",era:"recent"}],
-"9-8":[{year:1504,description:"Michelangelo's David wordt onthuld",category:"◈",era:"ancient"},{year:1943,description:"Italië capituleert",category:"⚔",era:"recent"}],
-"9-9":[{year:1850,description:"Californië wordt 31e staat",category:"♔",era:"modern"},{year:1976,description:"Mao Zedong overlijdt",category:"♔",era:"recent"}],
-"9-10":[{year:1823,description:"Simón Bolívar wordt president Peru",category:"♔",era:"modern"},{year:1898,description:"Keizerin Elisabeth van Oostenrijk wordt vermoord",category:"♔",era:"recent"}],
-"9-11":[{year:1973,description:"Allende staatsgreep in Chili",category:"♔",era:"recent"},{year:2001,description:"Terroristische aanslagen in VS",category:"⚔",era:"recent"}],
-"9-12":[{year:1683,description:"Beleg van Wenen wordt doorbroken",category:"⚔",era:"ancient"},{year:1990,description:"Bush kondigt Nieuwe Wereldorde aan",category:"♔",era:"recent"}],
-"9-13":[{year:1788,description:"New York wordt hoofdstad VS",category:"♔",era:"modern"},{year:1971,description:"Attica gevangenisopstand",category:"⚔",era:"recent"}],
-"9-14":[{year:1752,description:"Groot-Brittannië adopteert Gregoriaanse kalender",category:"▫",era:"modern"},{year:1814,description:"Francis Scott Key schrijft Star-Spangled Banner",category:"♫",era:"modern"}],
-"9-15":[{year:1254,description:"Marco Polo wordt geboren",category:"★",era:"birthday"},{year:1935,description:"Neurenberg rassenwetten",category:"⚖",era:"recent"}],
-"9-16":[{year:1620,description:"Mayflower vertrekt van Plymouth",category:"⚓",era:"ancient"},{year:1978,description:"Camp David Akkoorden worden ondertekend",category:"◉",era:"recent"}],
-"9-17":[{year:1630,description:"Boston wordt gesticht",category:"◈",era:"ancient"},{year:1978,description:"Camp David Akkoorden ondertekend",category:"◉",era:"recent"}],
-"9-18":[{year:96,description:"Nerva wordt Romeins keizer",category:"♔",era:"ancient"},{year:1947,description:"VS Air Force wordt onafhankelijke tak",category:"✦",era:"recent"}],
-"9-19":[{year:1356,description:"Slag bij Poitiers",category:"⚔",era:"ancient"},{year:1893,description:"Nieuw-Zeeland eerste land met vrouwenstemrecht",category:"⚖",era:"recent"}],
-"9-20":[{year:1519,description:"Magellan vertrekt uit Spanje",category:"⚓",era:"ancient"},{year:1973,description:"Billie Jean King verslaat Bobby Riggs",category:"○",era:"recent"}],
-"9-21":[{year:1792,description:"Franse monarchie wordt afgeschaft",category:"♔",era:"modern"},{year:1937,description:"The Hobbit wordt gepubliceerd",category:"▫",era:"recent"}],
-"9-22":[{year:1862,description:"Lincoln kondigt Emancipatie Proclamatie aan",category:"♔",era:"modern"},{year:1949,description:"Sovjet-Unie test eerste atoombom",category:"●",era:"recent"}],
-"9-23":[{year:1806,description:"Lewis en Clark keren terug naar St. Louis",category:"◈",era:"modern"},{year:1980,description:"Iran-Irak oorlog begint",category:"⚔",era:"recent"}],
-"9-24":[{year:1789,description:"Eerste Congres VS",category:"♔",era:"modern"},{year:1957,description:"Little Rock Nine begeleid door troepen",category:"⚖",era:"recent"}],
-"9-25":[{year:1789,description:"Supreme Court VS wordt opgericht",category:"⚖",era:"modern"},{year:1957,description:"West Side Story Broadway première",category:"♫",era:"recent"}],
-"9-26":[{year:1087,description:"Willem I Veroveraar valt van paard en overlijdt",category:"♔",era:"ancient"},{year:1957,description:"West Side Story Broadway",category:"♫",era:"recent"}],
-"9-27":[{year:1066,description:"Willem de Veroveraar landt in Engeland",category:"⚔",era:"ancient"},{year:1996,description:"Taliban neemt Kabul over",category:"⚔",era:"recent"}],
-"9-28":[{year:1867,description:"Toronto wordt hoofdstad Ontario",category:"♔",era:"modern"},{year:1928,description:"Alexander Fleming ontdekt penicilline",category:"●",era:"recent"}],
-"9-29":[{year:1399,description:"Richard II doet afstand van Engelse troon",category:"♔",era:"ancient"},{year:1938,description:"München Crisis",category:"⚔",era:"recent"}],
-"9-30":[{year:1399,description:"Henry IV wordt koning van Engeland",category:"♔",era:"ancient"},{year:1955,description:"James Dean sterft in auto-ongeluk",category:"☮",era:"recent"}],
-"10-1":[{year:959,description:"Edgar wordt koning van Engeland",category:"♔",era:"ancient"},{year:1949,description:"Volksrepubliek China wordt uitgeroepen",category:"♔",era:"recent"}],
-"10-2":[{year:1187,description:"Saladin verovert Jeruzalem",category:"⚔",era:"ancient"},{year:1950,description:"Peanuts strip debuteert",category:"■",era:"recent"}],
-"10-3":[{year:-42,description:"Eerste slag bij Philippi",category:"⚔",era:"ancient"},{year:1990,description:"Duitse hereniging",category:"♔",era:"recent"}],
-"10-4":[{year:1582,description:"Gregoriaanse kalender wordt ingevoerd",category:"▫",era:"ancient"},{year:1957,description:"Spoetnik gelanceerd",category:"◆",era:"recent"}],
-"10-5":[{year:1789,description:"Vrouwen marcheren naar Versailles",category:"⚔",era:"modern"},{year:1962,description:"Eerste James Bond film Dr. No",category:"▪",era:"recent"}],
-"10-6":[{year:1600,description:"Jacopo Peri's Eurydice - eerste opera",category:"♫",era:"ancient"},{year:1973,description:"Jom Kippoer oorlog begint",category:"⚔",era:"recent"}],
-"10-7":[{year:1571,description:"Slag bij Lepanto",category:"⚔",era:"ancient"},{year:2001,description:"VS valt Afghanistan binnen",category:"⚔",era:"recent"}],
-"10-8":[{year:1871,description:"Grote brand van Chicago",category:"▲",era:"modern"},{year:2001,description:"VS begint bombardementen Afghanistan",category:"⚔",era:"recent"}],
-"10-9":[{year:1000,description:"Leif Erikson ontdekt Amerika",category:"◈",era:"ancient"},{year:1967,description:"Che Guevara wordt gedood",category:"⚔",era:"recent"}],
-"10-10":[{year:732,description:"Slag bij Tours",category:"⚔",era:"ancient"},{year:1973,description:"Spiro Agnew treedt af als vicepresident",category:"♔",era:"recent"}],
-"10-11":[{year:1138,description:"Slag van de Standaard",category:"⚔",era:"ancient"},{year:1984,description:"Challenger bemanning wordt bekendgemaakt",category:"◆",era:"recent"}],
-"10-12":[{year:1492,description:"Columbus ontdekt Amerika",category:"◈",era:"ancient"},{year:1964,description:"Eerste Sovjet ruimtevaartuig met 3 kosmonauten",category:"◆",era:"recent"}],
-"10-13":[{year:54,description:"Keizer Claudius wordt vergiftigd",category:"♔",era:"ancient"},{year:1843,description:"B'nai B'rith wordt opgericht",category:"†",era:"modern"}],
-"10-14":[{year:1066,description:"Slag bij Hastings",category:"⚔",era:"ancient"},{year:1962,description:"Cubaanse rakettencrisis begint",category:"⚔",era:"recent"},{year:1964,description:"Martin Luther King wint Nobelprijs",category:"◕",era:"recent"}],
-"10-15":[{year:1582,description:"Gregoriaanse kalender ingevoerd",category:"▫",era:"ancient"},{year:1917,description:"Mata Hari wordt geëxecuteerd",category:"⚔",era:"recent"}],
-"10-16":[{year:1793,description:"Marie Antoinette wordt onthoofd",category:"♔",era:"modern"},{year:1978,description:"Karol Wojtyła wordt paus Johannes Paulus II",category:"†",era:"recent"}],
-"10-17":[{year:1777,description:"Burgoyne capituleert bij Saratoga",category:"⚔",era:"modern"},{year:1989,description:"Loma Prieta aardbeving San Francisco",category:"▲",era:"recent"}],
-"10-18":[{year:1685,description:"Edict van Fontainebleau",category:"†",era:"ancient"},{year:1851,description:"Moby Dick wordt gepubliceerd",category:"▫",era:"modern"}],
-"10-19":[{year:1781,description:"Cornwallis capituleert bij Yorktown",category:"⚔",era:"modern"},{year:1987,description:"Black Monday beurskrach",category:"◎",era:"recent"}],
-"10-20":[{year:1740,description:"Maria Theresia wordt aartshertogin Oostenrijk",category:"♔",era:"modern"},{year:1944,description:"MacArthur keert terug naar Filipijnen",category:"⚔",era:"recent"}],
-"10-21":[{year:1520,description:"Magellan vaart door Straat Magellan",category:"⚓",era:"ancient"},{year:1805,description:"Slag bij Trafalgar - Nelson overlijdt",category:"⚔",era:"modern"}],
-"10-22":[{year:1797,description:"Eerste parachutespringer",category:"✦",era:"modern"},{year:1962,description:"Kennedy kondigt Cubaanse crisis aan op TV",category:"♔",era:"recent"}],
-"10-23":[{year:-42,description:"Tweede slag bij Philippi",category:"⚔",era:"ancient"},{year:1956,description:"Hongaarse revolutie begint",category:"⚔",era:"recent"}],
-"10-24":[{year:1648,description:"Vrede van Westfalen",category:"⚔",era:"ancient"},{year:1945,description:"Verenigde Naties worden opgericht",category:"◉",era:"recent"}],
-"10-25":[{year:1415,description:"Slag bij Azincourt",category:"⚔",era:"ancient"},{year:1971,description:"VN: Taiwan eruit, China erin",category:"◉",era:"recent"}],
-"10-26":[{year:1825,description:"Erie Kanaal wordt geopend",category:"⚓",era:"modern"},{year:1881,description:"Vuurgevecht bij OK Corral",category:"⚔",era:"modern"}],
-"10-27":[{year:312,description:"Slag bij de Milvische Brug",category:"⚔",era:"ancient"},{year:1904,description:"New York Metro opent",category:"◧",era:"recent"}],
-"10-28":[{year:1492,description:"Columbus ontdekt Cuba",category:"◈",era:"ancient"},{year:1886,description:"Vrijheidsbeeld onthuld",category:"◈",era:"modern"}],
-"10-29":[{year:1618,description:"Walter Raleigh wordt onthoofd",category:"♔",era:"ancient"},{year:1929,description:"Wall Street Crash - Black Tuesday",category:"◎",era:"recent"}],
-"10-30":[{year:1485,description:"Henry VII wordt koning Engeland",category:"♔",era:"ancient"},{year:1938,description:"Orson Welles War of the Worlds radio",category:"◘",era:"recent"}],
-"10-31":[{year:1517,description:"Luther slaat 95 stellingen aan de deur",category:"†",era:"ancient"},{year:1926,description:"Harry Houdini overlijdt",category:"☮",era:"recent"},{year:1984,description:"Indira Gandhi wordt vermoord",category:"♔",era:"recent"},{year:2011,description:"Wereldbevolking bereikt 7 miljard",category:"◉",era:"recent"}],
-"11-1":[{year:1755,description:"Lissabon aardbeving",category:"▲",era:"modern"},{year:1952,description:"VS test waterstofbom",category:"●",era:"recent"}],
-"11-2":[{year:1947,description:"Howard Hughes Spruce Goose vliegt",category:"✦",era:"recent"},{year:1948,description:"Truman wint verkiezingen",category:"♔",era:"recent"}],
-"11-3":[{year:1903,description:"Panama wordt onafhankelijk van Colombia",category:"♔",era:"recent"},{year:1957,description:"Hond Lajka in ruimte",category:"◆",era:"recent"}],
-"11-4":[{year:1922,description:"Graf van Toetanchamon ontdekt",category:"◎",era:"recent"},{year:1979,description:"Iran gijzelaarscrisis begint",category:"⚔",era:"recent"}],
-"11-5":[{year:1605,description:"Buskruitverraad verijdeld (Guy Fawkes)",category:"⚔",era:"ancient"},{year:1968,description:"Richard Nixon wint presidentsverkiezing",category:"♔",era:"recent"}],
-"11-6":[{year:1860,description:"Abraham Lincoln wordt president",category:"♔",era:"modern"},{year:1917,description:"Oktoberrevolutie in Rusland",category:"⚔",era:"recent"}],
-"11-7":[{year:1917,description:"Oktoberrevolutie - Bolsjewieken grijpen macht",category:"⚔",era:"recent"},{year:1944,description:"FDR wint vierde termijn",category:"♔",era:"recent"}],
-"11-8":[{year:1519,description:"Cortés bereikt Mexico-Stad",category:"◈",era:"ancient"},{year:1923,description:"München Bierkellerputsch",category:"⚔",era:"recent"}],
-"11-9":[{year:1799,description:"Napoleon voert staatsgreep uit",category:"♔",era:"modern"},{year:1989,description:"Berlijnse Muur valt",category:"⚔",era:"recent"}],
-"11-10":[{year:1483,description:"Maarten Luther wordt geboren",category:"★",era:"birthday"},{year:1775,description:"US Marine Corps wordt opgericht",category:"⚔",era:"modern"}],
-"11-11":[{year:1620,description:"Mayflower Compact wordt ondertekend",category:"⚖",era:"ancient"},{year:1918,description:"Wapenstilstand WO I",category:"⚔",era:"recent"}],
-"11-12":[{year:1927,description:"Holland Tunnel opent",category:"◙",era:"recent"},{year:1990,description:"Tim Berners-Lee publiceert WWW voorstel",category:"□",era:"recent"}],
-"11-13":[{year:1002,description:"St. Brice's Day massacre",category:"⚔",era:"ancient"},{year:1985,description:"Nevado del Ruiz vulkaan Colombia",category:"▲",era:"recent"}],
-"11-14":[{year:1770,description:"James Bruce vindt bron Blauwe Nijl",category:"◈",era:"modern"},{year:1922,description:"BBC radio begint uitzenden",category:"◘",era:"recent"}],
-"11-15":[{year:1777,description:"Articles of Confederation aangenomen",category:"⚖",era:"modern"},{year:1969,description:"Anti-Vietnam oorlog protesten Washington",category:"⚔",era:"recent"}],
-"11-16":[{year:1914,description:"Federal Reserve opent",category:"◎",era:"recent"},{year:1973,description:"Skylab 4 - laatste bemanning",category:"◆",era:"recent"}],
-"11-17":[{year:1558,description:"Elizabeth I wordt koningin van Engeland",category:"♔",era:"ancient"},{year:1869,description:"Suezkanaal wordt geopend",category:"⚓",era:"modern"}],
-"11-18":[{year:1307,description:"Wilhelm Tell schiet appel van hoofd zoon",category:"◆",era:"ancient"},{year:1928,description:"Mickey Mouse debuteert in Steamboat Willie",category:"◘",era:"recent"}],
-"11-19":[{year:1863,description:"Gettysburg Address door Lincoln",category:"♔",era:"modern"},{year:1977,description:"Anwar Sadat bezoekt Israël",category:"◉",era:"recent"}],
-"11-20":[{year:1620,description:"Mayflower bereikt Plymouth Rock",category:"⚓",era:"ancient"},{year:1945,description:"Neurenberg processen beginnen",category:"⚖",era:"recent"}],
-"11-21":[{year:1877,description:"Edison kondigt fonograaf aan",category:"●",era:"modern"},{year:1963,description:"President Kennedy vermoord in Dallas",category:"♔",era:"recent"}],
-"11-22":[{year:1718,description:"Blackbeard wordt gedood",category:"⚔",era:"ancient"},{year:1963,description:"JFK wordt vermoord",category:"♔",era:"recent"}],
-"11-23":[{year:1859,description:"Darwin's Origin of Species gepubliceerd",category:"●",era:"modern"},{year:1963,description:"Eerste Dr. Who aflevering",category:"□",era:"recent"}],
-"11-24":[{year:1859,description:"Darwin's Origin eerste editie",category:"●",era:"modern"},{year:1963,description:"Lee Harvey Oswald wordt neergeschoten",category:"⚔",era:"recent"}],
-"11-25":[{year:1758,description:"Slag bij Fort Duquesne",category:"⚔",era:"modern"},{year:1963,description:"JFK begrafenis",category:"☮",era:"recent"}],
-"11-26":[{year:1716,description:"Eerste leeuwenshow Londen",category:"◙",era:"ancient"},{year:1922,description:"Graf Toetanchamon geopend",category:"◎",era:"recent"}],
-"11-27":[{year:1701,description:"Anders Celsius wordt geboren",category:"★",era:"birthday"},{year:1942,description:"Franse vloot Toulon zinkt zelf",category:"⚓",era:"recent"}],
-"11-28":[{year:1520,description:"Magellan bereikt Stille Oceaan",category:"⚓",era:"ancient"},{year:1942,description:"Brand Cocoanut Grove Boston",category:"▲",era:"recent"}],
-"11-29":[{year:1864,description:"Sand Creek massacre",category:"⚔",era:"modern"},{year:1963,description:"Warren Commissie opgericht",category:"⚖",era:"recent"}],
-"11-30":[{year:1782,description:"Brits-Amerikaanse voorlopige vrede",category:"⚔",era:"modern"},{year:1947,description:"VN deelt Palestina",category:"◉",era:"recent"}],
-"12-1":[{year:1640,description:"Portugal wordt onafhankelijk van Spanje",category:"♔",era:"ancient"},{year:1955,description:"Rosa Parks weigert plaats af te staan",category:"⚖",era:"recent"}],
-"12-2":[{year:1804,description:"Napoleon wordt tot keizer gekroond",category:"♔",era:"modern"},{year:1942,description:"Eerste nucleaire kettingreactie",category:"☢",era:"recent"}],
-"12-3":[{year:1818,description:"Illinois wordt 21e staat",category:"♔",era:"modern"},{year:1967,description:"Eerste harttransplantatie",category:"●",era:"recent"}],
-"12-4":[{year:1674,description:"Marquette ontdekt locatie Chicago",category:"◈",era:"ancient"},{year:1991,description:"Pan Am failliet",category:"✦",era:"recent"}],
-"12-5":[{year:1484,description:"Pauselijke bul tegen heksenvervolging",category:"†",era:"ancient"},{year:1933,description:"Drooglegging eindigt in VS",category:"⚖",era:"recent"}],
-"12-6":[{year:1865,description:"13e Amendement geratificeerd",category:"⚖",era:"modern"},{year:1989,description:"École Polytechnique massacre Montreal",category:"●",era:"recent"}],
-"12-7":[{year:1787,description:"Delaware wordt eerste staat",category:"♔",era:"modern"},{year:1941,description:"Aanval op Pearl Harbor",category:"⚔",era:"recent"}],
-"12-8":[{year:1660,description:"Eerste vrouw acteert op Londense toneel",category:"◐",era:"ancient"},{year:1980,description:"John Lennon wordt vermoord",category:"☮",era:"recent"}],
-"12-9":[{year:536,description:"Hagia Sophia wordt ingewijd",category:"†",era:"ancient"},{year:1872,description:"P&O SS Bombay zinkt",category:"⚓",era:"modern"}],
-"12-10":[{year:1817,description:"Mississippi wordt 20e staat",category:"♔",era:"modern"},{year:1948,description:"VN Verklaring Rechten van de Mens",category:"◉",era:"recent"}],
-"12-11":[{year:1816,description:"Indiana wordt 19e staat",category:"♔",era:"modern"},{year:1941,description:"Duitsland en Italië verklaren VS oorlog",category:"⚔",era:"recent"}],
-"12-12":[{year:1787,description:"Pennsylvania wordt tweede staat",category:"♔",era:"modern"},{year:1963,description:"Kenya wordt onafhankelijk",category:"♔",era:"recent"}],
-"12-13":[{year:1577,description:"Francis Drake begint wereldreis",category:"⚓",era:"ancient"},{year:1642,description:"Abel Tasman ontdekt Nieuw-Zeeland",category:"◈",era:"ancient"}],
-"12-14":[{year:1799,description:"George Washington overlijdt",category:"☮",era:"modern"},{year:1911,description:"Roald Amundsen bereikt Zuidpool",category:"◈",era:"recent"}],
-"12-15":[{year:1791,description:"Bill of Rights wordt geratificeerd",category:"⚖",era:"modern"},{year:1939,description:"Gone with the Wind première",category:"▪",era:"recent"}],
-"12-16":[{year:1773,description:"Boston Tea Party",category:"⚔",era:"modern"},{year:1944,description:"Slag om de Ardennen begint",category:"⚔",era:"recent"}],
-"12-17":[{year:1903,description:"Wright Brothers eerste vlucht",category:"✦",era:"recent"},{year:1989,description:"Roemeense revolutie begint",category:"⚔",era:"recent"}],
-"12-18":[{year:1865,description:"13e Amendement slavernij afgeschaft",category:"⚖",era:"modern"},{year:1958,description:"Project SCORE satelliet",category:"◆",era:"recent"}],
-"12-19":[{year:1776,description:"Thomas Paine's Crisis",category:"▫",era:"modern"},{year:1843,description:"Dickens' Kerstlied gepubliceerd",category:"▫",era:"modern"}],
-"12-20":[{year:1522,description:"Suleiman de Grote verovert Rhodos",category:"⚔",era:"ancient"},{year:1989,description:"VS valt Panama binnen",category:"⚔",era:"recent"}],
-"12-21":[{year:1620,description:"Mayflower landt bij Plymouth Rock",category:"⚓",era:"ancient"},{year:1968,description:"Apollo 8 bereikt maanbaan",category:"◆",era:"recent"}],
-"12-22":[{year:1807,description:"Embargo Act VS",category:"⚖",era:"modern"},{year:1989,description:"Nicolae Ceaușescu wordt geëxecuteerd",category:"♔",era:"recent"}],
-"12-23":[{year:1783,description:"Washington neemt ontslag als commandant",category:"♔",era:"modern"},{year:1986,description:"Voyager rondt de wereld zonder te tanken",category:"✦",era:"recent"}],
-"12-24":[{year:1814,description:"Verdrag van Gent beëindigt oorlog van 1812",category:"⚔",era:"modern"},{year:1871,description:"Verdi's Aida première Cairo",category:"♫",era:"modern"}],
-"12-25":[{year:800,description:"Karel de Grote wordt gekroond tot keizer",category:"♔",era:"ancient"},{year:1066,description:"Willem de Veroveraar wordt gekroond",category:"♔",era:"ancient"},{year:1776,description:"Washington steekt Delaware over",category:"⚔",era:"modern"},{year:1991,description:"Sovjet-Unie eindigt officieel",category:"♔",era:"recent"}],
-"12-26":[{year:1776,description:"Washington verslaat Hessians bij Trenton",category:"⚔",era:"modern"},{year:1991,description:"Gorbatsjov treedt af",category:"♔",era:"recent"}],
-"12-27":[{year:1831,description:"Darwin vertrekt op HMS Beagle",category:"⚓",era:"modern"},{year:1945,description:"IMF wordt opgericht",category:"◎",era:"recent"}],
-"12-28":[{year:1065,description:"Westminster Abbey wordt ingewijd",category:"†",era:"ancient"},{year:1846,description:"Iowa wordt 29e staat",category:"♔",era:"modern"}],
-"12-29":[{year:1170,description:"Thomas Becket wordt vermoord",category:"†",era:"ancient"},{year:1890,description:"Wounded Knee massacre",category:"⚔",era:"modern"}],
-"12-30":[{year:1853,description:"Gadsden Purchase",category:"◈",era:"modern"},{year:1922,description:"Sovjet-Unie wordt opgericht",category:"♔",era:"recent"}],
-"12-31":[{year:1862,description:"Lincoln tekent West Virginia statehood",category:"♔",era:"modern"},{year:1999,description:"Panama Kanaal overdracht voltooid",category:"⚓",era:"recent"}]
-};
-
-// Speciale dagen en feestdagen
+// ====== SPECIAL DAYS (kept from original) ======
 const specialDays = {
     // Januari
     "1-1": "Nieuwjaarsdag",
     "1-4": "Wereld Braille Dag",
     "1-6": "Driekoningen",
+    "1-7": "Orthodoxe Kerst",
+    "1-10": "Nationale Bitterballendag",
     "1-13": "Wereld Slaap Dag",
-    "1-17": "Blauwe Maandag (3e maandag)",
+    "1-17": "Blauwe Maandag",
     "1-20": "Nationale Knuffeldag",
+    "1-21": "Internationale Dag van de Jogginbroek",
     "1-24": "Internationale Dag van het Onderwijs",
     "1-25": "Tegenovergestelde Dag",
-    
+    "1-26": "Internationale Dag voor Schone Energie",
+    "1-27": "Internationale Holocaustherdenkingsdag",
+    "1-28": "Internationale Dag van Gegevensbescherming",
     // Februari
     "2-2": "Wereld Wetlands Dag",
     "2-4": "Wereld Kanker Dag",
     "2-6": "Internationale Dag tegen Genitale Verminking",
-    "2-11": "Internationale Dag van de Vrouw en Meisje in de Wetenschap",
+    "2-9": "Wereld Epilepsie Dag",
+    "2-10": "Nationale Thuiswerkdag",
+    "2-11": "Internationale Dag van Vrouwen in de Wetenschap",
+    "2-12": "Internationale Dag van Kindersoldaten",
     "2-13": "Wereld Radio Dag",
     "2-14": "Valentijnsdag",
+    "2-17": "Dag van de Spontane Vriendelijkheid",
     "2-20": "Wereld Dag van Sociale Rechtvaardigheid",
+    "2-21": "Internationale Moedertaaldag",
     "2-27": "Internationale IJsberendag",
-    
     // Maart
     "3-1": "Nationale Complimentendag",
-    "3-3": "Wereld Wildlife Dag",
+    "3-3": "Wereld Wildlife Dag / Wereld Gehoordag",
     "3-8": "Internationale Vrouwendag",
     "3-14": "Pi Dag (3.14)",
     "3-15": "Wereld Consumentenrechten Dag",
     "3-17": "St. Patrick's Day",
-    "3-20": "Internationale Dag van het Geluk",
-    "3-21": "Wereld Poëzie Dag",
+    "3-20": "Internationale Dag van het Geluk / Lente-equinox",
+    "3-21": "Wereld Poezie Dag / Wereld Downsyndroomdag",
     "3-22": "Wereld Water Dag",
     "3-23": "Wereld Meteorologie Dag",
+    "3-24": "Wereld Tuberculose Dag",
+    "3-25": "Herdenkingsdag Slachtoffers van Slavernij",
     "3-27": "Wereld Theater Dag",
-    
     // April
     "4-1": "1 April (Gekkendag)",
-    "4-2": "Internationale Kinderboeken Dag",
+    "4-2": "Wereld Autismedag / Internationale Kinderboeken Dag",
     "4-4": "Internationale Dag tegen Landmijnen",
+    "4-6": "Internationale Sportdag voor Ontwikkeling en Vrede",
     "4-7": "Wereld Gezondheidsdag",
+    "4-11": "Wereld Parkinson Dag",
+    "4-12": "Internationale Dag van de Bemande Ruimtevaart",
+    "4-14": "Nationale Grieks-Gyrosdag",
+    "4-15": "Wereld Kunst Dag",
+    "4-16": "Wereld Stemdag",
+    "4-17": "Wereld Hemofilie Dag",
+    "4-18": "Internationale Dag voor Monumenten",
     "4-22": "Dag van de Aarde",
     "4-23": "Wereld Boeken Dag",
     "4-25": "Wereld Malaria Dag",
-    "4-26": "Wereld Dag van Intellectueel Eigendom",
+    "4-26": "Wereld Dag van Intellectueel Eigendom / Tsjernobylherdenking",
     "4-27": "Koningsdag",
     "4-28": "Wereld Dag voor Veiligheid op het Werk",
-    "4-30": "Koninginnedag",
-    
+    "4-29": "Internationale Dansdag",
+    "4-30": "Internationale Jazzdag",
     // Mei
     "5-1": "Dag van de Arbeid",
+    "5-2": "Wereld Tonijndag",
     "5-3": "Wereld Persvrijheidsdag",
     "5-4": "Dodenherdenking",
     "5-5": "Bevrijdingsdag",
     "5-8": "Wereld Rode Kruis Dag",
     "5-9": "Dag van Europa",
+    "5-10": "Wereld Lupus Dag",
     "5-12": "Internationale Dag van de Verpleegkundige",
     "5-15": "Internationale Dag van het Gezin",
-    "5-17": "Wereld Telecommunicatie Dag",
+    "5-17": "Wereld Telecommunicatie Dag / IDAHOBIT",
+    "5-18": "Internationale Museumdag",
+    "5-20": "Wereld Bijendag",
     "5-21": "Wereld Dag voor Culturele Diversiteit",
     "5-22": "Internationale Dag van de Biodiversiteit",
-    "5-25": "Handdoekdag (uit The Hitchhiker's Guide)",
+    "5-23": "Wereld Schildpaddag",
+    "5-25": "Handdoekdag / Wereld Schildklier Dag",
+    "5-28": "Nationale Hamburgerdag",
+    "5-29": "Internationale Dag van de VN-Vredeshandhavers",
     "5-31": "Wereld Niet-Roken Dag",
-    
     // Juni
-    "6-1": "Internationale Dag van het Kind",
+    "6-1": "Internationale Dag van het Kind / Wereld Melkdag",
+    "6-3": "Wereld Fietsdag",
     "6-5": "Wereld Milieu Dag",
+    "6-7": "Wereld Voedselveiligheidsdag",
     "6-8": "Wereld Oceaan Dag",
     "6-12": "Wereld Dag tegen Kinderarbeid",
+    "6-13": "Internationale Albinismedag",
     "6-14": "Wereld Bloeddonor Dag",
-    "6-15": "Wereld Ouderen Mishandeling Dag",
+    "6-15": "Wereld Dag tegen Ouderenmishandeling",
+    "6-16": "Internationale Dag van de Afrikaanse Schrijver",
     "6-17": "Wereld Dag tegen Woestijnvorming",
+    "6-19": "Juneteenth - Einde Slavernij VS",
     "6-20": "Wereld Vluchtelingen Dag",
-    "6-21": "Langste Dag van het Jaar / Zomerfeest",
-    "6-23": "Internationale Dag van de Weduwe",
+    "6-21": "Langste Dag / Wereld Muziekdag / Internationale Yogadag",
+    "6-23": "Internationale Dag van de Weduwe / Dag van de Ambtenaar",
+    "6-25": "Wereld Zeemansdag",
     "6-26": "Internationale Dag tegen Drugsmisbruik",
-    
+    "6-30": "Internationale Asteroiden Dag",
     // Juli
     "7-1": "Internationale Grap Dag",
+    "7-2": "Wereld UFO Dag",
     "7-4": "Amerikaanse Onafhankelijkheidsdag",
     "7-6": "Internationale Kus Dag",
+    "7-7": "Wereld Chocolade Dag",
     "7-11": "Wereld Bevolking Dag",
+    "7-15": "Wereld Jongerenvaardigheden Dag",
     "7-17": "Wereld Emoji Dag",
     "7-18": "Nelson Mandela Internationale Dag",
+    "7-20": "Internationale Schaakdag / Maanlanding (1969)",
+    "7-26": "Internationale Mangrovedag",
     "7-28": "Wereld Hepatitis Dag",
+    "7-29": "Internationale Tijgerdag",
     "7-30": "Internationale Dag van de Vriendschap",
-    
     // Augustus
+    "8-1": "Wereld Moedermelkdag",
     "8-8": "Internationale Kattendag",
     "8-9": "Internationale Dag van Inheemse Volkeren",
-    "8-12": "Internationale Jeugd Dag",
+    "8-10": "Wereld Leeuwendag",
+    "8-12": "Internationale Jeugd Dag / Wereld Olifantendag",
     "8-13": "Internationale Linkshandigen Dag",
-    "8-19": "Wereld Humanitaire Dag",
-    "8-19": "Wereld Fotografie Dag",
-    "8-23": "Internationale Dag voor de Afschaffing van Slavernij",
+    "8-15": "VJ-Day (Einde WO2 Azie)",
+    "8-19": "Wereld Fotografie Dag / Wereld Humanitaire Dag",
+    "8-21": "Internationale Dag van Herinnering aan Slavernij",
+    "8-23": "Internationale Dag tegen de Slavenhandel",
     "8-26": "Internationale Hondendag",
     "8-29": "Internationale Dag tegen Nucleaire Testen",
-    "8-31": "Internationale Dag van de Solidariteit",
-    
+    "8-31": "Internationale Dag van Afro-afstammelingen",
     // September
     "9-1": "Nationale Koffiedag (NL)",
     "9-5": "Internationale Dag van de Liefdadigheid",
+    "9-7": "Internationale Dag van Schone Lucht",
     "9-8": "Wereldalfabetiseringsdag",
+    "9-9": "Internationale Dag ter Bescherming van Onderwijs",
     "9-10": "Wereld Zelfmoordpreventie Dag",
+    "9-12": "Internationale Dag van de Zuid-Zuidsamenwerking",
     "9-13": "Internationale Chocoladedag",
     "9-15": "Internationale Dag van de Democratie",
-    "9-16": "Internationale Dag voor het Behoud van de Ozonlaag",
+    "9-16": "Internationale Dag voor Behoud van de Ozonlaag",
+    "9-17": "Wereld Patientveiligheidsdag",
     "9-19": "Internationale Praat Als Een Piraat Dag",
     "9-21": "Internationale Dag van de Vrede",
-    "9-26": "Europese Dag van de Talen",
+    "9-23": "Internationale Dag van de Gebarentaal",
+    "9-25": "Wereld Dromendag",
+    "9-26": "Europese Dag van de Talen / Wereld Anti-Doping Dag",
     "9-27": "Wereld Toerisme Dag",
     "9-28": "Internationale Dag voor Toegang tot Informatie",
-    "9-29": "Wereld Hart Dag",
-    
+    "9-29": "Wereld Hart Dag / Internationale Dag tegen Voedselverspilling",
+    "9-30": "Internationale Vertaaldag",
     // Oktober
-    "10-1": "Internationale Dag van de Ouderen / Koffie Dag",
+    "10-1": "Internationale Dag van de Ouderen / Internationale Koffiedag",
     "10-2": "Internationale Dag van Geweldloosheid",
     "10-4": "Dierendag",
     "10-5": "Wereld Lerarendag",
     "10-9": "Wereld Post Dag",
     "10-10": "Wereld Geestelijke Gezondheidsdag",
-    "10-11": "Internationale Dag van het Meisje",
+    "10-11": "Internationale Dag van het Meisje / Nationale Coming-Outdag",
     "10-13": "Internationale Dag voor Rampenrisicovermindering",
     "10-15": "Internationale Dag van de Plattelandsvrouw",
-    "10-16": "Wereld Voedsel Dag",
+    "10-16": "Wereld Voedsel Dag / Wereld Brooddag",
     "10-17": "Internationale Dag voor Uitroeiing van Armoede",
+    "10-20": "Wereld Statistiekdag",
     "10-24": "Verenigde Naties Dag",
+    "10-25": "Wereld Pasta Dag",
     "10-27": "Wereld Audiovisueel Erfgoed Dag",
+    "10-29": "Wereld Beroerte Dag",
     "10-31": "Halloween",
-    
     // November
+    "11-1": "Wereldveganismedag",
+    "11-2": "Internationale Dag om een Einde te maken aan Straffeloosheid",
+    "11-5": "Wereld Tsunami Bewustzijnsdag",
     "11-6": "Internationale Dag ter Voorkoming van Milieu-exploitatie",
+    "11-8": "Internationale Dag van de Radiologie",
+    "11-9": "Herdenking Val van de Berlijnse Muur (1989)",
     "11-10": "Wereld Wetenschapsdag voor Vrede en Ontwikkeling",
-    "11-11": "Sint-Maarten",
+    "11-11": "Sint-Maarten / Wapenstilstandsdag (1918)",
     "11-13": "Wereld Vriendelijkheidsdag",
     "11-14": "Wereld Diabetes Dag",
     "11-16": "Internationale Dag voor Tolerantie",
     "11-17": "Internationale Studenten Dag",
-    "11-19": "Wereld Toilet Dag",
+    "11-19": "Wereld Toilet Dag / Internationale Mannendag",
     "11-20": "Universele Kinderrechten Dag",
     "11-21": "Wereld Televisie Dag",
-    "11-25": "Internationale Dag voor de Uitbanning van Geweld tegen Vrouwen",
+    "11-25": "Internationale Dag tegen Geweld tegen Vrouwen",
     "11-29": "Internationale Solidariteit met Palestijns Volk Dag",
-    
     // December
     "12-1": "Wereld AIDS Dag",
     "12-2": "Internationale Dag voor de Afschaffing van Slavernij",
     "12-3": "Internationale Dag van Personen met een Handicap",
-    "12-5": "Sinterklaas / Wereld Bodem Dag",
+    "12-4": "Internationale Dag van de Banken",
+    "12-5": "Sinterklaas / Wereld Bodem Dag / Internationale Vrijwilligersdag",
+    "12-7": "Internationale Dag van de Burgerluchtvaart",
     "12-9": "Internationale Anti-Corruptie Dag",
-    "12-10": "Dag van de Rechten van de Mens",
+    "12-10": "Dag van de Rechten van de Mens / Nobelprijsuitreiking",
     "12-11": "Internationale Bergendag",
+    "12-12": "Internationale Dag van Universele Gezondheidszorg",
+    "12-15": "Koninkrijksdag",
     "12-18": "Internationale Migranten Dag",
     "12-20": "Internationale Dag van de Menselijke Solidariteit",
-    "12-21": "Kortste Dag van het Jaar / Winterfeest",
+    "12-21": "Kortste Dag van het Jaar / Winterzonnewende",
     "12-24": "Kerstavond",
     "12-25": "1e Kerstdag",
     "12-26": "2e Kerstdag",
+    "12-27": "Internationale Dag van Epidemische Paraatheid",
     "12-31": "Oudejaarsavond"
 };
 
-let currentRotation = 0;
-let todaysEvents = [];
-let rotationInterval;
+// ====== CATEGORY ICONS (no emoji - Pi Chromium safe) ======
+const categoryIcons = ['*', '+', '#', '~', '^', '>', '<'];
 
+// ====== STATE ======
+let allEvents = [];
+let currentRotation = 0;
+let rotationInterval = null;
+
+// ====== DATE ======
 function updateDate() {
     const now = new Date();
-    const options = { 
-        weekday: 'long', 
-        year: 'numeric', 
-        month: 'long', 
-        day: 'numeric' 
-    };
-    document.getElementById('currentDate').textContent = 
+    const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+    document.getElementById('currentDate').textContent =
         now.toLocaleDateString('nl-NL', options);
-    
-    // Check voor speciale dag
-    checkSpecialDay(now);
-    
-    return now;
+    return (now.getMonth() + 1) + '-' + now.getDate();
 }
 
-function checkSpecialDay(date) {
-    const month = date.getMonth() + 1;
-    const day = date.getDate();
-    const key = `${month}-${day}`;
-    
-    const specialDayElement = document.getElementById('specialDay');
-    const specialDayNameElement = document.getElementById('specialDayName');
-    
-    if (specialDays[key]) {
-        specialDayNameElement.textContent = specialDays[key];
-        specialDayElement.classList.add('visible');
-    } else {
-        specialDayElement.classList.remove('visible');
+// ====== ERA CLASSIFICATION ======
+function getEra(year) {
+    if (year < 0) return 'ancient';
+    if (year < 1500) return 'ancient';
+    if (year < 1800) return 'modern';
+    if (year < 1950) return 'modern';
+    return 'recent';
+}
+
+function getCategorySymbol(era) {
+    switch (era) {
+        case 'ancient': return '&#9670;';  // diamond
+        case 'modern': return '&#9733;';   // star
+        case 'recent': return '&#9679;';   // circle
+        case 'birthday': return '&#9734;'; // open star
+        default: return '&#9670;';
     }
 }
 
-function getTodaysEvents(date) {
-    const month = date.getMonth() + 1;
-    const day = date.getDate();
-    const key = `${month}-${day}`;
-    
-    return historicalEvents[key] || [];
-}
+// ====== FETCH FROM WIKIPEDIA API ======
+async function fetchWikipediaEvents(month, day) {
+    const mm = String(month).padStart(2, '0');
+    const dd = String(day).padStart(2, '0');
 
-function shuffleArray(array) {
-    const shuffled = [...array];
-    for (let i = shuffled.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    // Try English Wikipedia first (more events), then Dutch
+    const urls = [
+        'https://en.wikipedia.org/api/rest_v1/feed/onthisday/events/' + mm + '/' + dd,
+        'https://en.wikipedia.org/api/rest_v1/feed/onthisday/births/' + mm + '/' + dd,
+    ];
+
+    let events = [];
+    let births = [];
+
+    try {
+        const [evResp, brResp] = await Promise.allSettled([
+            fetch(urls[0], { headers: { 'Api-User-Agent': 'YodeckHistoryDisplay/1.0' } }),
+            fetch(urls[1], { headers: { 'Api-User-Agent': 'YodeckHistoryDisplay/1.0' } }),
+        ]);
+
+        if (evResp.status === 'fulfilled' && evResp.value.ok) {
+            const data = await evResp.value.json();
+            if (data.events) {
+                events = data.events.map(function(e) {
+                    return {
+                        year: e.year || 0,
+                        description: e.text || '',
+                        era: getEra(e.year || 0),
+                        category: getCategorySymbol(getEra(e.year || 0)),
+                        type: 'event'
+                    };
+                });
+            }
+        }
+
+        if (brResp.status === 'fulfilled' && brResp.value.ok) {
+            const data = await brResp.value.json();
+            if (data.births) {
+                births = data.births
+                    .filter(function(b) {
+                        // Only include notable births (those with pages)
+                        return b.pages && b.pages.length > 0;
+                    })
+                    .map(function(b) {
+                        return {
+                            year: b.year || 0,
+                            description: b.text || '',
+                            era: 'birthday',
+                            category: '&#9734;',
+                            type: 'birthday'
+                        };
+                    });
+            }
+        }
+    } catch (err) {
+        console.error('Wikipedia API error:', err);
     }
-    return shuffled;
-}
 
-function updateRotationIndicator() {
-    const indicator = document.getElementById('rotationIndicator');
-    const totalRotations = Math.ceil(todaysEvents.length / 4);
-    
-    let html = '';
-    for (let i = 0; i < totalRotations; i++) {
-        html += `<div class="dot ${i === currentRotation ? 'active' : ''}"></div>`;
+    // Mix: pick ~12 notable events and ~4 notable births
+    // Sort events by significance (Wikipedia puts most notable first)
+    var selectedEvents = events.slice(0, 14);
+    var selectedBirths = births.slice(0, 6);
+
+    // Interleave: every 4th item is a birthday
+    var mixed = [];
+    var ei = 0, bi = 0;
+    while (ei < selectedEvents.length || bi < selectedBirths.length) {
+        // Add 3 events
+        for (var k = 0; k < 3 && ei < selectedEvents.length; k++) {
+            mixed.push(selectedEvents[ei++]);
+        }
+        // Add 1 birthday
+        if (bi < selectedBirths.length) {
+            mixed.push(selectedBirths[bi++]);
+        }
     }
-    indicator.innerHTML = html;
+
+    return mixed;
 }
 
+// ====== DISPLAY ======
 function displayEvents() {
-    const mainContent = document.getElementById('mainContent');
-    
-    if (todaysEvents.length === 0) {
-        mainContent.innerHTML = `
-            <div class="featured-event">
-                <div class="featured-year">▫</div>
-                <div class="featured-description">
-                    Voor deze dag zijn nog geen historische gebeurtenissen opgeslagen.
-                </div>
-            </div>
-        `;
+    var mainContent = document.getElementById('mainContent');
+
+    if (allEvents.length === 0) {
+        mainContent.innerHTML = '<div class="loading-state"><div class="loading-text">Geen gebeurtenissen gevonden voor vandaag</div></div>';
         return;
     }
 
-    const startIndex = currentRotation * 4;
-    const currentEvents = todaysEvents.slice(startIndex, startIndex + 4);
-    
-    const featuredEvent = currentEvents[0];
-    const otherEvents = currentEvents.slice(1);
+    var startIndex = currentRotation * 4;
+    var currentEvents = allEvents.slice(startIndex, startIndex + 4);
 
-    let html = `
-        <div class="featured-event">
-            <div class="featured-label">★ Hoogtepunt van de Dag</div>
-            <div class="featured-year">${featuredEvent.year}</div>
-            <div class="featured-description">${featuredEvent.description}</div>
-        </div>
-    `;
+    if (currentEvents.length === 0) {
+        currentRotation = 0;
+        currentEvents = allEvents.slice(0, 4);
+    }
+
+    var featuredEvent = currentEvents[0];
+    var otherEvents = currentEvents.slice(1);
+
+    var yearDisplay = featuredEvent.year;
+    if (yearDisplay < 0) yearDisplay = Math.abs(yearDisplay) + ' v.Chr.';
+
+    var featLabel = featuredEvent.type === 'birthday' ?
+        '&#9734; Geboren op deze dag' : '&#9733; Hoogtepunt van de dag';
+
+    var html = '<div class="featured-event">' +
+        '<div class="featured-label">' + featLabel + '</div>' +
+        '<div class="featured-year">' + yearDisplay + '</div>' +
+        '<div class="featured-description">' + escHtml(featuredEvent.description) + '</div>' +
+        '</div>';
 
     if (otherEvents.length > 0) {
         html += '<div class="other-events">';
-        otherEvents.forEach((event) => {
-            html += `
-                <div class="mini-event ${event.era}">
-                    <div class="mini-category">${event.category}</div>
-                    <div class="mini-year">${event.year}</div>
-                    <div class="mini-description">${event.description}</div>
-                </div>
-            `;
+        otherEvents.forEach(function(event) {
+            var yr = event.year;
+            if (yr < 0) yr = Math.abs(yr) + ' v.Chr.';
+
+            html += '<div class="mini-event ' + event.era + '">' +
+                '<div class="mini-category">' + event.category + '</div>' +
+                '<div class="mini-year">' + yr + '</div>' +
+                '<div class="mini-description">' + escHtml(event.description) + '</div>' +
+                '</div>';
         });
         html += '</div>';
     }
@@ -705,51 +454,88 @@ function displayEvents() {
     updateRotationIndicator();
 }
 
+function escHtml(s) {
+    if (!s) return '';
+    var d = document.createElement('div');
+    d.textContent = s;
+    return d.innerHTML;
+}
+
+function updateRotationIndicator() {
+    var totalRotations = Math.ceil(allEvents.length / 4);
+    var indicator = document.getElementById('rotationIndicator');
+    var html = '';
+    for (var i = 0; i < totalRotations; i++) {
+        html += '<div class="dot' + (i === currentRotation ? ' active' : '') + '"></div>';
+    }
+    indicator.innerHTML = html;
+}
+
 function rotateEvents() {
-    const totalRotations = Math.ceil(todaysEvents.length / 4);
+    var totalRotations = Math.ceil(allEvents.length / 4);
     currentRotation = (currentRotation + 1) % totalRotations;
     displayEvents();
 }
 
-function init() {
-    const today = updateDate();
-    todaysEvents = shuffleArray(getTodaysEvents(today));
+// ====== SPECIAL DAY ======
+function checkSpecialDay(dateKey) {
+    var specialDayEl = document.getElementById('specialDay');
+    var specialDayName = document.getElementById('specialDayName');
+    if (specialDays[dateKey]) {
+        specialDayName.textContent = specialDays[dateKey];
+        specialDayEl.classList.add('visible');
+    } else {
+        specialDayEl.classList.remove('visible');
+    }
+}
+
+// ====== SHUFFLE ======
+function shuffleArray(arr) {
+    var a = arr.slice();
+    for (var i = a.length - 1; i > 0; i--) {
+        var j = Math.floor(Math.random() * (i + 1));
+        var t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a;
+}
+
+// ====== INIT ======
+async function init() {
+    var dateKey = updateDate();
+    checkSpecialDay(dateKey);
+
+    var parts = dateKey.split('-');
+    var month = parseInt(parts[0], 10);
+    var day = parseInt(parts[1], 10);
+
+    // Fetch from Wikipedia
+    allEvents = await fetchWikipediaEvents(month, day);
+
+    // Shuffle for variety
+    allEvents = shuffleArray(allEvents);
+
     currentRotation = 0;
-    
     displayEvents();
-    
+
+    // Rotate every 30 seconds
     if (rotationInterval) clearInterval(rotationInterval);
     rotationInterval = setInterval(rotateEvents, 30000);
-    
-    const now = new Date();
-    const tomorrow = new Date(now);
+
+    // Schedule midnight refresh
+    var now = new Date();
+    var tomorrow = new Date(now);
     tomorrow.setDate(tomorrow.getDate() + 1);
     tomorrow.setHours(0, 0, 0, 0);
-    const msUntilMidnight = tomorrow - now;
-    
-    setTimeout(() => {
-        const newDate = updateDate();
-        todaysEvents = shuffleArray(getTodaysEvents(newDate));
-        currentRotation = 0;
-        displayEvents();
-        
-        if (rotationInterval) clearInterval(rotationInterval);
-        rotationInterval = setInterval(rotateEvents, 30000);
-        
-        setInterval(() => {
-            const date = updateDate();
-            todaysEvents = shuffleArray(getTodaysEvents(date));
-            currentRotation = 0;
-            displayEvents();
-        }, 24 * 60 * 60 * 1000);
+    var msUntilMidnight = tomorrow - now;
+
+    setTimeout(function() {
+        init(); // Re-init at midnight
+        // Then every 24h
+        setInterval(init, 24 * 60 * 60 * 1000);
     }, msUntilMidnight);
 }
 
-if (document.readyState === 'loading') {
-    init();
-} else {
-    init();
-}
+init();
     </script>
 </body>
 </html>
